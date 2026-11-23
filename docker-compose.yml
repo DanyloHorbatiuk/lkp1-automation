@@ -24,8 +24,10 @@ services:
       WEBHOOK_URL: ${WEBHOOK_URL}
       N8N_SECURE_COOKIE: "false"
       N8N_RUNNERS_ENABLED: "true"
+      N8N_RESTRICT_FILE_ACCESS_TO: /prompts;/home/node/.n8n-files
     volumes:
       - n8n_data:/home/node/.n8n
+      - ./prompts:/prompts:ro
     depends_on: [postgres]
 
   grafana:
