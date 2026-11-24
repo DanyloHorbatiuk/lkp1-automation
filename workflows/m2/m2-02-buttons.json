@@ -1,0 +1,154 @@
+{
+  "id": "lbpM2Buttons0000",
+  "name": "M2 · Кнопки",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "390ac872-3887-5def-b7e1-6408b34492c9",
+      "name": "Виклик з іншого workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// m2:c:<assignment>            — водій підтверджує наряд\n// m2:av:<assignment>:<vehicle> — диспетчер призначає автобус\n// m2:ad:<assignment>:<driver>  — диспетчер призначає водія\nreturn $input.all().map(i => {\n  const p = i.json; const [, kind, a, x] = p.callback.data.split(':');\n  const q = { chat_id: p.chat_id, assignment_id: Number(a) };\n  if (kind === 'c') q.action = 'confirm';\n  else if (kind === 'av') { q.action = 'assign'; q.vehicle_id = Number(x); }\n  else if (kind === 'ad') { q.action = 'assign'; q.driver_id = Number(x); }\n  else q.action = 'unknown';\n  return { json: q };\n});"
+      },
+      "id": "bfeae59a-29f4-5193-bca2-4d3e528d3dc9",
+      "name": "Розбір кнопки",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT CASE $1::jsonb->>'action'\n         WHEN 'confirm' THEN m2_confirm($1::jsonb)\n         WHEN 'assign'  THEN m2_assign($1::jsonb)\n         ELSE jsonb_build_object('ok', false, 'message', 'Невідома дія') END AS r",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify($json) }}"
+        }
+      },
+      "id": "19dbf953-6aa3-5f91-b37a-50b241017155",
+      "name": "Виконати",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// msg(chat_id, text, buttons?) → item для вузла «Telegram: надіслати»\n// buttons: [[{text, data}|{text, url}], ...]\nfunction msg(chat_id, text, buttons) {\n  const body = { chat_id, text, disable_web_page_preview: true };\n  if (buttons && buttons.length) body.reply_markup = { inline_keyboard: buttons.map(row => row.map(b =>\n      b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data })) };\n  return { json: { method: 'sendMessage', body } };\n}\nfunction call(method, body) { return { json: { method, body } }; }\nconst toArr = (x) => Array.isArray(x) ? x : (x == null ? [] : [x]);\n\nconst out = [];\n$input.all().forEach((i, k) => {\n  const r = i.json.r; const p = $('Виклик з іншого workflow').all()[k].json;\n  const q = $('Розбір кнопки').all()[k].json;\n  out.push(call('answerCallbackQuery', { callback_query_id: p.callback.id, text: (r.message || '').slice(0, 190), show_alert: !r.ok }));\n  if (!r.ok) return;\n  // прибираємо кнопки і дописуємо результат під повідомленням\n  out.push(call('editMessageText', { chat_id: p.chat_id, message_id: p.callback.message_id,\n    text: (p.callback.message_text || '') + '\\n\\n' + r.message }));\n  if (q.action === 'assign') {\n    if (r.driver_chat_id) out.push(msg(r.driver_chat_id,\n      (r.driver_changed ? '🗓 Вам призначено наряд' : '🗓 Ваш наряд оновлено') + `: маршрут ${r.route_number}, вихід ${r.departure_no}, автобус №${r.board_no}, початок ${r.planned_start}.`,\n      [[{ text: 'Підтверджую', data: `m2:c:${r.assignment_id}` }]]));\n    if (r.driver_changed && r.old_driver_chat_id) out.push(msg(r.old_driver_chat_id,\n      `Ваш наряд (маршрут ${r.route_number}, вихід ${r.departure_no}, ${r.planned_start}) передано іншому водію.`));\n  }\n});\nreturn out;"
+      },
+      "id": "2763dedf-ab35-5fff-afce-0cb41be2261d",
+      "name": "Відповіді",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lbpTgSendStaff00"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "d5373755-8a33-5887-b111-6d91bcf17eba",
+      "name": "Telegram: надіслати",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        960,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Виклик з іншого workflow": {
+      "main": [
+        [
+          {
+            "node": "Розбір кнопки",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Розбір кнопки": {
+      "main": [
+        [
+          {
+            "node": "Виконати",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Виконати": {
+      "main": [
+        [
+          {
+            "node": "Відповіді",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Відповіді": {
+      "main": [
+        [
+          {
+            "node": "Telegram: надіслати",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "timezone": "Europe/Kyiv"
+  },
+  "pinData": {},
+  "versionId": "6971854f-04b8-5ce1-8da9-866139b97b3f",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

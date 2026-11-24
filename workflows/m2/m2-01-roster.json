@@ -1,0 +1,209 @@
+{
+  "id": "lbpM2Roster00000",
+  "name": "M2 · Наряд на завтра",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 20 * * *"
+            }
+          ]
+        }
+      },
+      "id": "984666d8-a2d2-5438-bc4c-5fc65f6cee63",
+      "name": "Щодня о 20:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "m2/roster-run",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "6702cb55-f460-5b9d-b00e-1fd96c987a06",
+      "name": "Запуск вручну (POST /webhook/m2/roster-run)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        100
+      ],
+      "webhookId": "05d4f8ad-5924-59a3-b15d-14ff3cd1a2c0"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Дата: з тіла ручного запуску {\"date\":\"YYYY-MM-DD\"} або завтра (за замовчуванням у SQL)\nconst body = ($input.first().json.body) || {};\nreturn [{ json: { date: body.date || null } }];"
+      },
+      "id": "9b5fda50-7595-5fa2-8152-ccbad6bbb4b4",
+      "name": "Параметри",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT r FROM m2_build_roster($1::jsonb) r",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify($json) }}"
+        }
+      },
+      "id": "416ca9d2-b3b1-5099-8071-700993d059a7",
+      "name": "Сформувати наряд",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// msg(chat_id, text, buttons?) → item для вузла «Telegram: надіслати»\n// buttons: [[{text, data}|{text, url}], ...]\nfunction msg(chat_id, text, buttons) {\n  const body = { chat_id, text, disable_web_page_preview: true };\n  if (buttons && buttons.length) body.reply_markup = { inline_keyboard: buttons.map(row => row.map(b =>\n      b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data })) };\n  return { json: { method: 'sendMessage', body } };\n}\nfunction call(method, body) { return { json: { method, body } }; }\nconst toArr = (x) => Array.isArray(x) ? x : (x == null ? [] : [x]);\n\nconst rows = $input.all().map(i => i.json.r);\nconst out = [];\nconst summary = rows.find(r => r.type === 'summary');\nconst unfilled = rows.filter(r => r.type === 'unfilled');\nlet noChat = 0;\nfor (const r of rows.filter(r => r.type === 'assigned')) {\n  if (!r.driver_chat_id) { noChat++; continue; }\n  out.push(msg(r.driver_chat_id,\n    `🗓 Наряд на ${r.date}\\nМаршрут ${r.route_number} (${r.route_name}), вихід ${r.departure_no}\\n` +\n    `Автобус №${r.board_no}\\nПочаток ${r.planned_start} від «${r.first_stop}», кінець ${r.planned_end}, рейсів: ${r.trips}`,\n    [[{ text: '✅ Підтверджую', data: `m2:c:${r.assignment_id}` }]]));\n}\nif (summary) {\n  let t = `📋 Наряд на ${summary.date} сформовано автоматично.\\nНових призначень: ${summary.assigned}, усього виходів: ${summary.total_live}.`;\n  if (unfilled.length) t += `\\n\\n⚠️ Не укомплектовано (${unfilled.length}):\\n` + unfilled.slice(0, 15).map(u => `• ${u.route_number}, вихід ${u.departure_no} (${u.planned_start}) — ${u.reason}`).join('\\n') + (unfilled.length > 15 ? `\\n… і ще ${unfilled.length - 15}` : '');\n  if (noChat) t += `\\n\\nℹ️ ${noChat} водіїв без Telegram — повідомити телефоном.`;\n  t += `\\n\\nРезерв: ${(summary.reserve_boards || []).map(b => '№' + b).join(', ') || 'немає'}`;\n  for (const c of toArr(summary.dispatcher_chats)) out.push(msg(c, t));\n}\nreturn out;"
+      },
+      "id": "369b7685-4243-5629-87cf-6215007d573f",
+      "name": "Розсилка",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lbpTgSendStaff00"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "ff446cf8-1014-581b-9ad9-4b54295b046f",
+      "name": "Telegram: надіслати",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($('Сформувати наряд').all().map(i => i.json.r).find(r => r.type === 'summary') || {}) }}",
+        "options": {}
+      },
+      "id": "73e0a090-759f-5ac8-8f4e-8ce7af020883",
+      "name": "Відповідь",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1200,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Щодня о 20:00": {
+      "main": [
+        [
+          {
+            "node": "Параметри",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Запуск вручну (POST /webhook/m2/roster-run)": {
+      "main": [
+        [
+          {
+            "node": "Параметри",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Параметри": {
+      "main": [
+        [
+          {
+            "node": "Сформувати наряд",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Сформувати наряд": {
+      "main": [
+        [
+          {
+            "node": "Розсилка",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Відповідь",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Розсилка": {
+      "main": [
+        [
+          {
+            "node": "Telegram: надіслати",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "timezone": "Europe/Kyiv"
+  },
+  "pinData": {},
+  "versionId": "90e111e9-7bed-5a0b-8d78-2b38c4136bed",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

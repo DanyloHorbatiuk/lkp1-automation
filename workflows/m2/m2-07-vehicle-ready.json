@@ -1,0 +1,155 @@
+{
+  "id": "lbpM2Ready000000",
+  "name": "M2 · Автобус готовий",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "m2/vehicle-ready",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "363eb5e8-f6f9-5399-b46e-b45bbb15e8ce",
+      "name": "Сигнал від М3 (POST /webhook/m2/vehicle-ready)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "1428a7b6-91a2-52a5-a80f-9f3a041118fb"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT m2_vehicle_ready($1::jsonb) AS r",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify($json.body || {}) }}"
+        }
+      },
+      "id": "db11b91f-93d4-5b13-bc26-b33698b5ebb2",
+      "name": "Повернути в резерв",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        240,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// msg(chat_id, text, buttons?) → item для вузла «Telegram: надіслати»\n// buttons: [[{text, data}|{text, url}], ...]\nfunction msg(chat_id, text, buttons) {\n  const body = { chat_id, text, disable_web_page_preview: true };\n  if (buttons && buttons.length) body.reply_markup = { inline_keyboard: buttons.map(row => row.map(b =>\n      b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data })) };\n  return { json: { method: 'sendMessage', body } };\n}\nfunction call(method, body) { return { json: { method, body } }; }\nconst toArr = (x) => Array.isArray(x) ? x : (x == null ? [] : [x]);\n\nconst r = $input.first().json.r;\nconst out = [];\nconst t = r.ok\n  ? `🔧✅ Автобус №${r.board_no} відремонтовано${r.repair_hours != null ? ` (простій ${r.repair_hours} год)` : ''} — повернувся в резерв і доступний для нарядів.`\n  : (r.reason === 'other_critical_ticket_open' ? `⚠️ Ремзона повідомила про готовність №${r.board_no}, але є інша відкрита критична заявка — у резерв не повертаємо.` : null);\nif (t) for (const c of toArr(r.dispatcher_chats)) out.push(msg(c, t));\nreturn out;"
+      },
+      "id": "91ed855a-4f36-5c75-965f-a0ade73c2c29",
+      "name": "Повідомлення",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lbpTgSendStaff00"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "04d3270c-0e4c-522a-b645-3a24551bd221",
+      "name": "Telegram: надіслати",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($('Повернути в резерв').first().json.r) }}",
+        "options": {}
+      },
+      "id": "d29cc8c6-ae72-5a54-a9ee-31ee52c4eb09",
+      "name": "Відповідь М3",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        0
+      ],
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Сигнал від М3 (POST /webhook/m2/vehicle-ready)": {
+      "main": [
+        [
+          {
+            "node": "Повернути в резерв",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Повернути в резерв": {
+      "main": [
+        [
+          {
+            "node": "Повідомлення",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Відповідь М3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Повідомлення": {
+      "main": [
+        [
+          {
+            "node": "Telegram: надіслати",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "timezone": "Europe/Kyiv"
+  },
+  "pinData": {},
+  "versionId": "6ec6b11c-e7ab-5487-9367-4f7a899e47cc",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}
