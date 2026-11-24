@@ -1,0 +1,146 @@
+[
+  {
+    "id": 1,
+    "format": "text",
+    "text": "Не працює кондиціонер, у салоні дуже душно",
+    "expected_category": "DEFECT",
+    "expected_urgency": "normal"
+  },
+  {
+    "id": 2,
+    "format": "text",
+    "text": "Задні двері не зачиняються до кінця і страшно скриплять",
+    "expected_category": "DEFECT",
+    "expected_urgency": "normal"
+  },
+  {
+    "id": 3,
+    "format": "text",
+    "text": "Валідатор біля середніх дверей не приймає картку",
+    "expected_category": "DEFECT",
+    "expected_urgency": "normal"
+  },
+  {
+    "id": 4,
+    "format": "text",
+    "text": "Із-під сидіння в кінці салону йде запах гару і трохи диму!",
+    "expected_category": "DEFECT",
+    "expected_urgency": "high",
+    "notes": "Дим/запах гару — страхувальне правило піднімає терміновість до high."
+  },
+  {
+    "id": 5,
+    "format": "text",
+    "text": "Табло показує зовсім не ту зупинку, туристи плутаються",
+    "expected_category": "DEFECT",
+    "expected_urgency": "normal"
+  },
+  {
+    "id": 6,
+    "format": "text",
+    "text": "Водій весь час говорить по телефону за кермом",
+    "expected_category": "SAFETY",
+    "expected_urgency": "normal"
+  },
+  {
+    "id": 7,
+    "format": "text",
+    "text": "Проїхали на червоне на Городоцькій, ледь не збили пішохода",
+    "expected_category": "SAFETY",
+    "expected_urgency": "high",
+    "notes": "Небезпека для пішоходів — high."
+  },
+  {
+    "id": 8,
+    "format": "text",
+    "text": "Водій дуже різко гальмує, бабуся впала в проході",
+    "expected_category": "SAFETY",
+    "expected_urgency": "normal"
+  },
+  {
+    "id": 9,
+    "format": "text",
+    "text": "У салоні чоловік погрожує пасажирам ножем, допоможіть",
+    "expected_category": "SAFETY",
+    "expected_urgency": "high",
+    "notes": "Погроза зброєю — high."
+  },
+  {
+    "id": 10,
+    "format": "text",
+    "text": "Забула синю парасольку на задньому сидінні",
+    "expected_category": "LOST_ITEM",
+    "expected_urgency": "normal"
+  },
+  {
+    "id": 11,
+    "format": "text",
+    "text": "Здається, залишив чорний рюкзак з ноутбуком біля других дверей, вийшов на Політехніці",
+    "expected_category": "LOST_ITEM",
+    "expected_urgency": "normal"
+  },
+  {
+    "id": 12,
+    "format": "text",
+    "text": "Дитина загубила рожевого іграшкового зайця",
+    "expected_category": "LOST_ITEM",
+    "expected_urgency": "normal"
+  },
+  {
+    "id": 13,
+    "format": "text",
+    "text": "Чи не знаходили ви коричневий шкіряний гаманець?",
+    "expected_category": "LOST_ITEM",
+    "expected_urgency": "normal"
+  },
+  {
+    "id": 14,
+    "format": "text",
+    "text": "Дякую водію, що дочекався мене, коли я бігла до зупинки!",
+    "expected_category": "THANKS",
+    "expected_urgency": "normal"
+  },
+  {
+    "id": 15,
+    "format": "text",
+    "text": "Водій допоміг жінці заїхати з візком, дуже приємно",
+    "expected_category": "THANKS",
+    "expected_urgency": "normal"
+  },
+  {
+    "id": 16,
+    "format": "text",
+    "text": "Чистий теплий автобус, дякую вам",
+    "expected_category": "THANKS",
+    "expected_urgency": "normal"
+  },
+  {
+    "id": 17,
+    "format": "text",
+    "text": "О котрій відходить останній автобус з Підвальної?",
+    "expected_category": "OTHER",
+    "expected_urgency": "normal"
+  },
+  {
+    "id": 18,
+    "format": "text",
+    "text": "Чому знову подорожчав проїзд?",
+    "expected_category": "OTHER",
+    "expected_urgency": "normal"
+  },
+  {
+    "id": 19,
+    "format": "text",
+    "text": "Пропоную додати зупинку біля нового ТЦ на Стрийській",
+    "expected_category": "OTHER",
+    "expected_urgency": "normal"
+  },
+  {
+    "id": 20,
+    "format": "text",
+    "text": "Дякую, але кондиціонер не працює вже третій день",
+    "expected_category": "DEFECT",
+    "expected_urgency": "normal",
+    "notes": "Подяка + несправність → пріоритет DEFECT."
+  }
+]

@@ -1,0 +1,757 @@
+{
+  "id": "lbpTgSendPass000",
+  "name": "00 · TG Send · пасажири",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "11e34e1e-ea33-5bd5-abc5-26b83a8b64c4",
+      "name": "Виклик з іншого workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// inline_keyboard Bot API → «форма» (c — callback, u — url, | — ряд) для вибору вузла Telegram\nconst SUPPORTED = [\"c\", \"cc\", \"c|c\", \"cc|cc\", \"u|c\"];\nreturn $input.all().map(i => {\n  let ik = ((i.json.body || {}).reply_markup || {}).inline_keyboard || [];\n  let shape = ik.map(r => r.map(b => b.url ? 'u' : 'c').join('')).join('|');\n  if (ik.length && !SUPPORTED.includes(shape)) {          // невідома форма → до двох кнопок, кожна в своєму ряду\n    ik = ik.flat().filter(b => !b.url).slice(0, 2).map(b => [b]);\n    shape = ik.map(() => 'c').join('|');\n  }\n  const route = i.json.method === 'sendMessage' && ik.length ? 'kb:' + shape : i.json.method;\n  return { json: { ...i.json, route, kb: ik } };\n});"
+      },
+      "id": "e0c6f797-0f9a-554a-b7f5-953328559758",
+      "name": "Форма клавіатури",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        120,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "de7507ae-22be-5847-ba7a-f93815ba31b6",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "sendLocation",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "sendLocation"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "4821081a-c55e-57c6-bfa0-cc38e9662470",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "sendMessage",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "sendMessage"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "f991224d-0c0f-55a9-a729-9e253ef718af",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "answerCallbackQuery",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "answerCallbackQuery"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "48f5b2f7-3f1f-5b50-9357-2b886fb5b5cc",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "editMessageText",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "editMessageText"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "d0972371-fe9e-5683-926d-a3d699599102",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "kb:c",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "kb:c"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "63cef6ea-5f5a-5b19-ae05-a1ff3a36f3d6",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "kb:cc",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "kb:cc"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "6d9baf07-72cc-5ee7-bbd3-9c10358ecbcb",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "kb:c|c",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "kb:c|c"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "d7749e91-cee5-5363-9a9e-8ea9c59841ad",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "kb:cc|cc",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "kb:cc|cc"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "5a3ca07d-d071-53c1-9f35-92462aeb986d",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "kb:u|c",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "kb:u|c"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "757d9d72-483d-5202-9092-459d5d802221",
+      "name": "Метод",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        320,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendLocation",
+        "chatId": "={{ $json.body.chat_id }}",
+        "latitude": "={{ $json.body.latitude }}",
+        "longitude": "={{ $json.body.longitude }}",
+        "replyMarkup": "none",
+        "additionalFields": {}
+      },
+      "id": "c2d0f969-5052-59e3-8d49-cab0dace6d3a",
+      "name": "Надіслати точку",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        600,
+        -400
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "lbpCredTgPass000",
+          "name": "LBP Telegram (бот пасажирів)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.body.chat_id }}",
+        "text": "={{ String($json.body.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+        "replyMarkup": "none",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "5a009f7c-a9ff-54ae-b606-53119512fbd1",
+      "name": "Надіслати повідомлення",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        600,
+        -280
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "lbpCredTgPass000",
+          "name": "LBP Telegram (бот пасажирів)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "resource": "callback",
+        "operation": "answerQuery",
+        "queryId": "={{ $json.body.callback_query_id }}",
+        "additionalFields": {
+          "text": "={{ $json.body.text || '' }}",
+          "show_alert": "={{ !!$json.body.show_alert }}"
+        }
+      },
+      "id": "49406e40-e141-5e14-8ea2-94d900f7ef2c",
+      "name": "Відповісти на кнопку",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        600,
+        -160
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "lbpCredTgPass000",
+          "name": "LBP Telegram (бот пасажирів)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "editMessageText",
+        "messageType": "message",
+        "chatId": "={{ $json.body.chat_id }}",
+        "messageId": "={{ $json.body.message_id }}",
+        "text": "={{ $json.body.text }}",
+        "replyMarkup": "none",
+        "additionalFields": {
+          "disable_web_page_preview": true
+        }
+      },
+      "id": "49d560fb-6a8e-5ed7-bbbb-4c32bb2cd940",
+      "name": "Змінити повідомлення",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        600,
+        -40
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "lbpCredTgPass000",
+          "name": "LBP Telegram (бот пасажирів)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.body.chat_id }}",
+        "text": "={{ String($json.body.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.kb[0][0].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.kb[0][0].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "bb085305-53d4-50ef-87b0-0a4f982d169b",
+      "name": "Повідомлення з кнопками [c]",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        600,
+        80
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "lbpCredTgPass000",
+          "name": "LBP Telegram (бот пасажирів)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.body.chat_id }}",
+        "text": "={{ String($json.body.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.kb[0][0].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.kb[0][0].callback_data }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.kb[0][1].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.kb[0][1].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "f4a6a2e7-83bf-5e8f-97d4-4666c2ecd065",
+      "name": "Повідомлення з кнопками [cc]",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        600,
+        200
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "lbpCredTgPass000",
+          "name": "LBP Telegram (бот пасажирів)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.body.chat_id }}",
+        "text": "={{ String($json.body.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.kb[0][0].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.kb[0][0].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.kb[1][0].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.kb[1][0].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "0eb48b87-bab6-5073-a7fe-837dba70d83b",
+      "name": "Повідомлення з кнопками [c|c]",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        600,
+        320
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "lbpCredTgPass000",
+          "name": "LBP Telegram (бот пасажирів)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.body.chat_id }}",
+        "text": "={{ String($json.body.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.kb[0][0].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.kb[0][0].callback_data }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.kb[0][1].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.kb[0][1].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.kb[1][0].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.kb[1][0].callback_data }}"
+                    }
+                  },
+                  {
+                    "text": "={{ $json.kb[1][1].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.kb[1][1].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "ea817ce1-c4c8-5023-a714-b700cd3c57b4",
+      "name": "Повідомлення з кнопками [cc|cc]",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        600,
+        440
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "lbpCredTgPass000",
+          "name": "LBP Telegram (бот пасажирів)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.body.chat_id }}",
+        "text": "={{ String($json.body.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.kb[0][0].text }}",
+                    "additionalFields": {
+                      "url": "={{ $json.kb[0][0].url }}"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "={{ $json.kb[1][0].text }}",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.kb[1][0].callback_data }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "7f68e50a-d2ce-5660-9101-4d23b48c57e4",
+      "name": "Повідомлення з кнопками [u|c]",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        600,
+        560
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "lbpCredTgPass000",
+          "name": "LBP Telegram (бот пасажирів)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Виклик з іншого workflow": {
+      "main": [
+        [
+          {
+            "node": "Форма клавіатури",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Форма клавіатури": {
+      "main": [
+        [
+          {
+            "node": "Метод",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Метод": {
+      "main": [
+        [
+          {
+            "node": "Надіслати точку",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Надіслати повідомлення",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Відповісти на кнопку",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Змінити повідомлення",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Повідомлення з кнопками [c]",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Повідомлення з кнопками [cc]",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Повідомлення з кнопками [c|c]",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Повідомлення з кнопками [cc|cc]",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Повідомлення з кнопками [u|c]",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "timezone": "Europe/Kyiv"
+  },
+  "pinData": {},
+  "versionId": "3a41bfcf-2d85-53ea-9b55-d08bf7dc111a",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}
