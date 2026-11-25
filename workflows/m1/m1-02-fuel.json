@@ -1,0 +1,255 @@
+{
+  "id": "lbpM1Fuel0000000",
+  "name": "M1 · Заправка",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "m1-fuel-trigger",
+      "name": "Виклик з іншого workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH inp AS (\n  SELECT ($1::jsonb->>'chat_id')::bigint AS chat_id\n),\ndrv AS (\n  SELECT s.id, s.full_name, s.role\n  FROM staff s JOIN inp ON s.tg_chat_id = inp.chat_id\n  WHERE s.active = true\n),\nact_shift AS (\n  SELECT\n    sh.id AS shift_id,\n    sh.vehicle_id,\n    sh.odometer_start,\n    v.board_no,\n    v.plate,\n    v.odometer_km,\n    vm.name AS model_name,\n    vm.fuel_norm_l100\n  FROM shifts sh\n  JOIN drv ON sh.driver_id = drv.id\n  JOIN vehicles v ON v.id = sh.vehicle_id\n  JOIN vehicle_models vm ON vm.id = v.model_id\n  WHERE sh.ended_at IS NULL\n    AND sh.admitted = true\n  ORDER BY sh.started_at DESC\n  LIMIT 1\n),\nhist_stats AS (\n  SELECT\n    COALESCE(SUM(sh.odometer_end - sh.odometer_start), 0) AS dist_km,\n    COALESCE((\n      SELECT SUM(fr.liters)\n      FROM fuel_receipts fr\n      WHERE fr.vehicle_id = (SELECT vehicle_id FROM act_shift)\n        AND fr.receipt_at >= now() - interval '14 days'\n    ), 0) AS liters_14d\n  FROM shifts sh\n  WHERE sh.vehicle_id = (SELECT vehicle_id FROM act_shift)\n    AND sh.ended_at IS NOT NULL\n    AND sh.admitted = true\n    AND sh.odometer_end > sh.odometer_start\n    AND sh.started_at >= now() - interval '14 days'\n),\nmgr AS (\n  SELECT COALESCE(jsonb_agg(tg_chat_id), '[]'::jsonb) AS chats\n  FROM staff\n  WHERE role IN ('manager', 'dispatcher') AND active = true AND tg_chat_id IS NOT NULL\n)\nSELECT\n  (SELECT row_to_json(drv) FROM drv) AS driver,\n  (SELECT row_to_json(act_shift) FROM act_shift) AS active_shift,\n  (SELECT row_to_json(hist_stats) FROM hist_stats) AS hist_stats,\n  (SELECT chats FROM mgr) AS notify_chats;",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify($json) }}"
+        }
+      },
+      "id": "m1-fuel-db-read",
+      "name": "Отримати дані заправки",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [240, 0],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map((item, k) => {\n  const ev = $('Виклик з іншого workflow').all()[k].json;\n  const step = ev.user?.state_step || '';\n  const isPhoto = ev.kind === 'photo' && !!ev.photo_file_id && step === 'awaiting_fuel_photo';\n  return {\n    json: {\n      ev,\n      db: item.json,\n      has_fuel_photo: isPhoto,\n      photo_file_id: ev.photo_file_id || ''\n    }\n  };\n});"
+      },
+      "id": "m1-fuel-check-photo",
+      "name": "Чи є фото чека",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 0]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "conditions": [
+            {
+              "id": "cond-fuel-photo",
+              "leftValue": "={{ $json.has_fuel_photo }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "m1-fuel-if-photo",
+      "name": "Фото чи діалог",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [720, 0]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "get",
+        "fileId": "={{ $json.photo_file_id }}"
+      },
+      "id": "m1-fuel-tg-file",
+      "name": "Завантажити чек з TG",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [960, -180],
+      "credentials": {
+        "telegramApi": {
+          "id": "lbpCredTgStaff00",
+          "name": "LBP Telegram (бот персоналу)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const SYSTEM_PROMPT = `Ти — оператор обліку пального ЛК «АТП №1» (м. Львів).\nТвоє завдання — розпізнати фіскальний чек АЗС із фото та повернути структурований JSON суворо за заданою схемою.\n\nПравила заповнення полів:\n1. is_readable: true — якщо це чек АЗС і чітко видно об'єм пального; false — якщо фото розмите, обрізане або це не чек.\n2. liters: число з десятковою крапкою — кількість заправлених літрів, або null.\n3. price_per_liter: ціна за 1 літр у грн (число), або null.\n4. total_uah: загальна сума до сплати в грн (число), або null.\n5. station: назва мережі АЗС (наприклад: \"ОККО\", \"WOG\", \"Укрнафта\", \"UPG\", \"БРСМ-Нафта\"), або null.\n6. receipt_at: дата і час чека у форматі ISO 8601 (\"YYYY-MM-DDTHH:MM:SS\"), якщо вказано на чеку, або null.\n7. confidence: число від 0.0 до 1.0.\n8. notes: короткий коментар українською (1 речення) або \"\".`;\n\nconst SCHEMA = {\n  type: 'object',\n  properties: {\n    is_readable: { type: 'boolean' },\n    liters: { type: 'number', nullable: true },\n    price_per_liter: { type: 'number', nullable: true },\n    total_uah: { type: 'number', nullable: true },\n    station: { type: 'string', nullable: true },\n    receipt_at: { type: 'string', nullable: true },\n    confidence: { type: 'number' },\n    notes: { type: 'string' }\n  },\n  required: ['is_readable', 'liters', 'price_per_liter', 'total_uah', 'station', 'receipt_at', 'confidence', 'notes']\n};\n\nconst out = [];\nconst items = $input.all();\nfor (let idx = 0; idx < items.length; idx++) {\n  const item = items[idx];\n  const base = $('Фото чи діалог').all()[idx].json;\n  if (!item.binary?.data) {\n    out.push({ json: { ...base, gemini_skip: true, ai_error: 'Не вдалося завантажити фото чека з Telegram' } });\n    continue;\n  }\n  const buf = await this.helpers.getBinaryDataBuffer(idx, 'data');\n  const mimeType = item.binary.data.mimeType || 'image/jpeg';\n  const b64 = buf.toString('base64');\n\n  const gemini_payload = {\n    systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },\n    contents: [{\n      role: 'user',\n      parts: [\n        { text: 'Проаналізуй фото чека АЗС.' },\n        { inlineData: { mimeType, data: b64 } }\n      ]\n    }],\n    generationConfig: {\n      temperature: 0.1,\n      responseMimeType: 'application/json',\n      responseSchema: SCHEMA\n    }\n  };\n  out.push({ json: { ...base, gemini_skip: false, gemini_payload } });\n}\nreturn out;"
+      },
+      "id": "m1-fuel-prep-gemini",
+      "name": "Підготувати запит Gemini",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1200, -180]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.gemini_payload }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "m1-fuel-call-gemini",
+      "name": "Gemini Vision (чек АЗС)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1440, -180],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "lbpCredGeminiM10",
+          "name": "LBP Gemini M1"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map((item, k) => {\n  const prev = $('Підготувати запит Gemini').all()[k].json;\n  if (prev.gemini_skip) {\n    return { json: { ev: prev.ev, db: prev.db, ai_result: null, ai_error: prev.ai_error } };\n  }\n  try {\n    const rawText = item.json?.candidates?.[0]?.content?.parts?.[0]?.text;\n    if (!rawText) {\n      const errMsg = item.json?.error?.message || 'Порожня відповідь від Gemini';\n      return { json: { ev: prev.ev, db: prev.db, ai_result: null, ai_error: errMsg } };\n    }\n    const parsed = JSON.parse(rawText);\n    return { json: { ev: prev.ev, db: prev.db, ai_result: parsed, ai_error: null } };\n  } catch (e) {\n    return { json: { ev: prev.ev, db: prev.db, ai_result: null, ai_error: String(e.message || e) } };\n  }\n});"
+      },
+      "id": "m1-fuel-parse-gemini",
+      "name": "Розібрати відповідь Gemini",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1680, -180]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(i => ({ json: { ev: i.json.ev, db: i.json.db, ai_result: null, ai_error: null } }));"
+      },
+      "id": "m1-fuel-no-photo",
+      "name": "Без фото",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1200, 140]
+    },
+    {
+      "parameters": {
+        "jsCode": "function kb(buttons) {\n  return {\n    inline_keyboard: buttons.map(row => row.map(b =>\n      b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data }\n    ))\n  };\n}\nfunction msg(chat_id, text, buttons) {\n  const body = { chat_id, text, disable_web_page_preview: true };\n  if (buttons && buttons.length) body.reply_markup = kb(buttons);\n  return { method: 'sendMessage', body };\n}\nfunction call(method, body) { return { method, body }; }\n\nfunction normalizeReceiptAt(raw) {\n  if (!raw || typeof raw !== 'string') return null;\n  const s = raw.trim();\n  if (/^\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}/.test(s)) {\n    const d = new Date(s);\n    return Number.isNaN(d.getTime()) ? null : d.toISOString();\n  }\n  const m = s.match(/^(\\d{2})\\.(\\d{2})\\.(\\d{4})\\s+(\\d{2}):(\\d{2})(?::(\\d{2}))?/);\n  if (m) {\n    const iso = `${m[3]}-${m[2]}-${m[1]}T${m[4]}:${m[5]}:${m[6] || '00'}+02:00`;\n    const d = new Date(iso);\n    return Number.isNaN(d.getTime()) ? null : d.toISOString();\n  }\n  return null;\n}\n\nreturn $input.all().map(item => {\n  const { ev, db, ai_result, ai_error } = item.json;\n  const u = ev.user || {};\n  const chat_id = ev.chat_id;\n  const cbData = ev.kind === 'callback' ? (ev.callback?.data || '') : '';\n  const tg_messages = [];\n\n  if (ev.kind === 'callback' && ev.callback?.id) {\n    tg_messages.push(call('answerCallbackQuery', { callback_query_id: ev.callback.id }));\n  }\n\n  const sh = db.active_shift;\n  if (!sh) {\n    tg_messages.push(msg(\n      chat_id,\n      'ℹ️ У вас немає активної відкритої зміни. Спочатку почніть зміну (після допуску на лінію можна фіксувати чеки АЗС).',\n      [[{ text: '◀️ Головне меню М1', data: 'm1:menu' }]]\n    ));\n    return { json: { chat_id, state_action: 'clear', db_commit: false, tg_messages } };\n  }\n\n  // 1. Старт сценарію заправки\n  if (cbData === 'm1:fuel:start') {\n    const ctx = {\n      shift_id: sh.shift_id,\n      vehicle_id: sh.vehicle_id,\n      board_no: sh.board_no,\n      plate: sh.plate,\n      fuel_norm_l100: Number(sh.fuel_norm_l100)\n    };\n    tg_messages.push(msg(\n      chat_id,\n      `⛽ Реєстрація заправки\\nАвтобус №${sh.board_no} (${sh.plate})\\n\\nНадішліть чітке фото чека АЗС (щоб було видно літри, суму та назву АЗС) або введіть дані вручну:`,\n      [[{ text: '⌨️ Ввести вручну', data: 'm1:fuel:manual' }, { text: '❌ Скасувати', data: 'm1:cancel' }]]\n    ));\n    return { json: { chat_id, state_action: 'upsert', step: 'awaiting_fuel_photo', context: ctx, db_commit: false, tg_messages } };\n  }\n\n  // 2. Перехід до ручного вводу\n  if (cbData === 'm1:fuel:manual') {\n    const ctx = {\n      shift_id: sh.shift_id,\n      vehicle_id: sh.vehicle_id,\n      board_no: sh.board_no,\n      plate: sh.plate,\n      fuel_norm_l100: Number(sh.fuel_norm_l100)\n    };\n    tg_messages.push(msg(\n      chat_id,\n      `⌨️ Введіть літри та суму в грн через пробіл (наприклад: 45.5 2480 або лише літри 45.5):`,\n      [[{ text: '❌ Скасувати', data: 'm1:cancel' }]]\n    ));\n    return { json: { chat_id, state_action: 'upsert', step: 'awaiting_fuel_manual', context: ctx, db_commit: false, tg_messages } };\n  }\n\n  // 3. Обробка фото чека або ручного вводу\n  let liters = null;\n  let totalUah = null;\n  let station = null;\n  let receiptAt = null;\n  let photoUrl = null;\n  let finalAiJson = null;\n\n  if (u.state_step === 'awaiting_fuel_photo') {\n    if (ev.kind !== 'photo') {\n      tg_messages.push(msg(\n        chat_id,\n        '📸 Очікую саме фото чека АЗС або натисніть «Ввести вручну».',\n        [[{ text: '⌨️ Ввести вручну', data: 'm1:fuel:manual' }, { text: '❌ Скасувати', data: 'm1:cancel' }]]\n      ));\n      return { json: { chat_id, state_action: 'none', db_commit: false, tg_messages } };\n    }\n    if (ai_error || !ai_result || ai_result.is_readable !== true || ai_result.liters == null || (ai_result.confidence ?? 0) < 0.65) {\n      const note = ai_result?.notes ? ` (${ai_result.notes})` : (ai_error ? ` (${ai_error})` : '');\n      tg_messages.push(msg(\n        chat_id,\n        `⚠️ Не вдалося надійно зчитати чек АЗС${note}.\\nНадішліть чіткіше фото чека або введіть дані вручну:`,\n        [[{ text: '⌨️ Ввести вручну', data: 'm1:fuel:manual' }, { text: '❌ Скасувати', data: 'm1:cancel' }]]\n      ));\n      return { json: { chat_id, state_action: 'none', db_commit: false, tg_messages } };\n    }\n    liters = Math.round(Number(ai_result.liters) * 100) / 100;\n    totalUah = ai_result.total_uah != null ? Math.round(Number(ai_result.total_uah) * 100) / 100 : null;\n    station = ai_result.station ? String(ai_result.station).trim() : null;\n    receiptAt = normalizeReceiptAt(ai_result.receipt_at);\n    photoUrl = ev.photo_file_id ? `tg_file:${ev.photo_file_id}` : null;\n    finalAiJson = ai_result;\n  } else if (u.state_step === 'awaiting_fuel_manual') {\n    const raw = String(ev.text || '').trim().replace(/,/g, '.');\n    const parts = raw.split(/\\s+/);\n    const lVal = Number(parts[0]);\n    const tVal = parts.length > 1 ? Number(parts[1]) : null;\n    if (!Number.isFinite(lVal) || lVal <= 0 || lVal > 450 || (tVal !== null && (!Number.isFinite(tVal) || tVal <= 0))) {\n      tg_messages.push(msg(\n        chat_id,\n        '⚠️ Некоректний формат. Введіть літри та суму через пробіл (наприклад: 45.5 2480):',\n        [[{ text: '❌ Скасувати', data: 'm1:cancel' }]]\n      ));\n      return { json: { chat_id, state_action: 'none', db_commit: false, tg_messages } };\n    }\n    liters = Math.round(lVal * 100) / 100;\n    totalUah = tVal !== null ? Math.round(tVal * 100) / 100 : null;\n    station = parts.length > 2 ? parts.slice(2).join(' ') : 'Введено вручну';\n    finalAiJson = { is_readable: false, manual_input: true, liters, total_uah: totalUah, station, confidence: 1.0, notes: 'Введено водієм вручну' };\n  } else {\n    tg_messages.push(msg(chat_id, 'Сесія заправки завершена. Поверніться в меню:', [[{ text: '◀️ Головне меню М1', data: 'm1:menu' }]]));\n    return { json: { chat_id, state_action: 'clear', db_commit: false, tg_messages } };\n  }\n\n  if (!Number.isFinite(liters) || liters <= 0 || liters > 450) {\n    tg_messages.push(msg(\n      chat_id,\n      `⚠️ Неправдоподібний об'єм пального (${liters} л). Перевірте чек або введіть вручну:`,\n      [[{ text: '⌨️ Ввести вручну', data: 'm1:fuel:manual' }, { text: '❌ Скасувати', data: 'm1:cancel' }]]\n    ));\n    return { json: { chat_id, state_action: 'none', db_commit: false, tg_messages } };\n  }\n\n  // 4. Аналіз витрати пального за 14 днів відносно норми моделі\n  const distKm = Number(db.hist_stats?.dist_km || 0);\n  const liters14d = Number(db.hist_stats?.liters_14d || 0) + liters;\n  const norm = Number(sh.fuel_norm_l100 || 0);\n  let factL100 = null;\n  let overPct = null;\n  let overAlert = '';\n\n  if (distKm >= 100 && norm > 0) {\n    factL100 = Math.round((liters14d / distKm * 100) * 10) / 10;\n    overPct = Math.round(((factL100 - norm) / norm) * 100);\n    if (overPct > 15) {\n      overAlert = `\\n⚠️ Увага: середня витрата по борту №${sh.board_no} становить ${factL100} л/100 км (+${overPct}% до норми ${norm} л/100 км).`;\n      const chats = Array.isArray(db.notify_chats) ? db.notify_chats : [];\n      for (const cId of chats) {\n        tg_messages.push(msg(\n          cId,\n          `⛽ ПЕРЕВИТРАТА ПАЛЬНОГО (+${overPct}%)\\nАвтобус №${sh.board_no} (${sh.plate}, ${sh.model_name})\\nФакт за 14 дн.: ${factL100} л/100 км (норма ${norm} л/100 км)\\nОстання заправка: ${liters} л${totalUah ? ` (${totalUah} грн)` : ''}${station ? `, ${station}` : ''}`\n        ));\n      }\n    }\n  }\n\n  const summaryLines = [\n    `✅ Заправку зафіксовано!`,\n    `Автобус №${sh.board_no} (${sh.plate})`,\n    `Об'єм: ${liters} л`,\n    totalUah != null ? `Сума: ${totalUah} грн` : null,\n    station ? `АЗС: ${station}` : null\n  ].filter(Boolean).join('\\n');\n\n  tg_messages.push(msg(\n    chat_id,\n    summaryLines + overAlert,\n    [[{ text: '◀️ Головне меню М1', data: 'm1:menu' }]]\n  ));\n\n  return {\n    json: {\n      chat_id,\n      state_action: 'clear',\n      db_commit: true,\n      commit: {\n        shift_id: sh.shift_id,\n        vehicle_id: sh.vehicle_id,\n        liters,\n        total_uah: totalUah,\n        station,\n        receipt_at: receiptAt,\n        photo_url: photoUrl,\n        overconsumption_pct: overPct,\n        ai_result: finalAiJson\n      },\n      tg_messages\n    }\n  };\n});"
+      },
+      "id": "m1-fuel-logic",
+      "name": "Логіка заправки",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1960, 0]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH p AS (SELECT $1::jsonb AS d),\ndel AS (\n  DELETE FROM bot_state\n  WHERE chat_id = ((SELECT d->>'chat_id' FROM p))::bigint\n    AND (SELECT d->>'state_action' FROM p) = 'clear'\n),\nups AS (\n  INSERT INTO bot_state (chat_id, module, step, context, updated_at)\n  SELECT\n    ((SELECT d->>'chat_id' FROM p))::bigint,\n    'm1',\n    (SELECT d->>'step' FROM p),\n    COALESCE((SELECT d->'context' FROM p), '{}'::jsonb),\n    now()\n  WHERE (SELECT d->>'state_action' FROM p) = 'upsert'\n  ON CONFLICT (chat_id) DO UPDATE\n  SET module = EXCLUDED.module,\n      step = EXCLUDED.step,\n      context = EXCLUDED.context,\n      updated_at = now()\n),\nins_fr AS (\n  INSERT INTO fuel_receipts (shift_id, vehicle_id, liters, total_uah, station, receipt_at, photo_url, ai_result)\n  SELECT\n    NULLIF(d->'commit'->>'shift_id', '')::int,\n    (d->'commit'->>'vehicle_id')::int,\n    (d->'commit'->>'liters')::numeric(7,2),\n    NULLIF(d->'commit'->>'total_uah', '')::numeric(9,2),\n    NULLIF(d->'commit'->>'station', ''),\n    COALESCE(NULLIF(d->'commit'->>'receipt_at', '')::timestamptz, now()),\n    NULLIF(d->'commit'->>'photo_url', ''),\n    (d->'commit'->'ai_result')\n  FROM p\n  WHERE (d->>'db_commit')::boolean = true\n  RETURNING id, vehicle_id, liters, total_uah, station\n),\nins_ev AS (\n  INSERT INTO vehicle_events (vehicle_id, module, type, payload)\n  SELECT\n    f.vehicle_id,\n    'm1',\n    'FUEL_RECEIPT',\n    jsonb_build_object(\n      'receipt_id', f.id,\n      'liters', f.liters,\n      'total_uah', f.total_uah,\n      'station', f.station,\n      'overconsumption_pct', (SELECT d->'commit'->'overconsumption_pct' FROM p)\n    )\n  FROM ins_fr f\n  RETURNING id\n)\nSELECT (SELECT id FROM ins_fr) AS receipt_id;",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify($json) }}"
+        }
+      },
+      "id": "m1-fuel-db-commit",
+      "name": "Записати чек АЗС у БД",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [2220, 0],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const out = [];\nfor (const item of $('Логіка заправки').all()) {\n  for (const m of (item.json.tg_messages || [])) {\n    out.push({ json: m });\n  }\n}\nreturn out;"
+      },
+      "id": "m1-fuel-unpack-tg",
+      "name": "Розгорнути повідомлення",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2480, 0]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lbpTgSendStaff00"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "m1-fuel-send",
+      "name": "Telegram: надіслати",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [2740, 0]
+    }
+  ],
+  "connections": {
+    "Виклик з іншого workflow": {
+      "main": [[{ "node": "Отримати дані заправки", "type": "main", "index": 0 }]]
+    },
+    "Отримати дані заправки": {
+      "main": [[{ "node": "Чи є фото чека", "type": "main", "index": 0 }]]
+    },
+    "Чи є фото чека": {
+      "main": [[{ "node": "Фото чи діалог", "type": "main", "index": 0 }]]
+    },
+    "Фото чи діалог": {
+      "main": [
+        [{ "node": "Завантажити чек з TG", "type": "main", "index": 0 }],
+        [{ "node": "Без фото", "type": "main", "index": 0 }]
+      ]
+    },
+    "Завантажити чек з TG": {
+      "main": [[{ "node": "Підготувати запит Gemini", "type": "main", "index": 0 }]]
+    },
+    "Підготувати запит Gemini": {
+      "main": [[{ "node": "Gemini Vision (чек АЗС)", "type": "main", "index": 0 }]]
+    },
+    "Gemini Vision (чек АЗС)": {
+      "main": [[{ "node": "Розібрати відповідь Gemini", "type": "main", "index": 0 }]]
+    },
+    "Розібрати відповідь Gemini": {
+      "main": [[{ "node": "Логіка заправки", "type": "main", "index": 0 }]]
+    },
+    "Без фото": {
+      "main": [[{ "node": "Логіка заправки", "type": "main", "index": 0 }]]
+    },
+    "Логіка заправки": {
+      "main": [[{ "node": "Записати чек АЗС у БД", "type": "main", "index": 0 }]]
+    },
+    "Записати чек АЗС у БД": {
+      "main": [[{ "node": "Розгорнути повідомлення", "type": "main", "index": 0 }]]
+    },
+    "Розгорнути повідомлення": {
+      "main": [[{ "node": "Telegram: надіслати", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "timezone": "Europe/Kyiv"
+  }
+}

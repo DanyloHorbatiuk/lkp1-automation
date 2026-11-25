@@ -1,0 +1,289 @@
+{
+  "id": "lbpM1StartShift0",
+  "name": "M1 · Почати зміну",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "m1-ss-trigger",
+      "name": "Виклик з іншого workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH inp AS (\n  SELECT ($1::jsonb->>'chat_id')::bigint AS chat_id,\n         NULLIF($1::jsonb->'user'->'state_context'->>'vehicle_id', '')::int AS ctx_veh_id\n),\ndrv AS (\n  SELECT s.id, s.full_name, s.role\n  FROM staff s JOIN inp ON s.tg_chat_id = inp.chat_id\n  WHERE s.active = true\n),\nact_shift AS (\n  SELECT sh.id AS shift_id, v.board_no\n  FROM shifts sh\n  JOIN drv ON sh.driver_id = drv.id\n  JOIN vehicles v ON v.id = sh.vehicle_id\n  WHERE sh.ended_at IS NULL\n  ORDER BY sh.started_at DESC\n  LIMIT 1\n),\nasg AS (\n  SELECT\n    a.id AS assignment_id,\n    a.departure_no,\n    to_char(a.planned_start AT TIME ZONE 'Europe/Kyiv', 'HH24:MI') AS start_time,\n    to_char(a.planned_end AT TIME ZONE 'Europe/Kyiv', 'HH24:MI') AS end_time,\n    r.number AS route_number,\n    r.name AS route_name,\n    v.id AS vehicle_id,\n    v.board_no,\n    v.plate,\n    v.odometer_km,\n    v.next_service_km,\n    v.insurance_until::text AS insurance_until,\n    v.inspection_until::text AS inspection_until,\n    v.status AS vehicle_status,\n    vm.name AS model_name\n  FROM assignments a\n  JOIN drv ON a.driver_id = drv.id\n  JOIN routes r ON r.id = a.route_id\n  JOIN vehicles v ON v.id = a.vehicle_id\n  JOIN vehicle_models vm ON vm.id = v.model_id\n  WHERE a.work_date = CURRENT_DATE\n    AND a.status IN ('planned', 'confirmed')\n  ORDER BY a.planned_start ASC\n  LIMIT 1\n),\nveh_live AS (\n  SELECT\n    v.id AS vehicle_id,\n    v.board_no,\n    v.plate,\n    v.odometer_km,\n    v.next_service_km,\n    v.insurance_until::text AS insurance_until,\n    v.inspection_until::text AS inspection_until,\n    v.status AS vehicle_status,\n    vm.name AS model_name\n  FROM vehicles v\n  JOIN vehicle_models vm ON vm.id = v.model_id\n  WHERE v.id = COALESCE((SELECT ctx_veh_id FROM inp), (SELECT vehicle_id FROM asg))\n),\ncrit AS (\n  SELECT COALESCE(jsonb_agg(row_to_json(c)), '[]'::jsonb) AS items\n  FROM v_open_critical c\n  WHERE c.vehicle_id = (SELECT vehicle_id FROM veh_live)\n),\ndisp AS (\n  SELECT COALESCE(jsonb_agg(tg_chat_id), '[]'::jsonb) AS chats\n  FROM staff\n  WHERE role = 'dispatcher' AND active = true AND tg_chat_id IS NOT NULL\n)\nSELECT\n  to_char((now() AT TIME ZONE 'Europe/Kyiv')::date, 'YYYY-MM-DD') AS today_kyiv,\n  (SELECT row_to_json(drv) FROM drv) AS driver,\n  (SELECT row_to_json(act_shift) FROM act_shift) AS active_shift,\n  (SELECT row_to_json(asg) FROM asg) AS assignment,\n  (SELECT row_to_json(veh_live) FROM veh_live) AS vehicle_live,\n  (SELECT items FROM crit) AS open_critical,\n  (SELECT chats FROM disp) AS dispatcher_chats;",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify($json) }}"
+        }
+      },
+      "id": "m1-ss-db-read",
+      "name": "Отримати дані зміни",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [240, 0],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map((item, k) => {\n  const ev = $('Виклик з іншого workflow').all()[k].json;\n  const step = ev.user?.state_step || '';\n  const isPhoto = ev.kind === 'photo' && !!ev.photo_file_id && step === 'awaiting_dash_photo';\n  return {\n    json: {\n      ev,\n      db: item.json,\n      has_dash_photo: isPhoto,\n      photo_file_id: ev.photo_file_id || ''\n    }\n  };\n});"
+      },
+      "id": "m1-ss-check-photo",
+      "name": "Чи є фото приладки",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 0]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "conditions": [
+            {
+              "id": "cond-dash-photo",
+              "leftValue": "={{ $json.has_dash_photo }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "m1-ss-if-photo",
+      "name": "Фото чи діалог",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [720, 0]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "get",
+        "fileId": "={{ $json.photo_file_id }}"
+      },
+      "id": "m1-ss-tg-file",
+      "name": "Завантажити фото з TG",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [960, -180],
+      "credentials": {
+        "telegramApi": {
+          "id": "lbpCredTgStaff00",
+          "name": "LBP Telegram (бот персоналу)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const SYSTEM_PROMPT = `Ти — інженер технічного контролю ЛК «АТП №1» (м. Львів).\nТвоє завдання — розпізнати фото приладової панелі автобуса під час передрейсового огляду або закриття зміни та повернути структурований JSON суворо за заданою схемою. Рішення про допуск ухвалює система, ти лише точно фіксуєш дані з фото.\n\nПравила заповнення полів:\n1. is_readable: true — якщо дисплей одометра та індикатори на панелі чітко видно; false — якщо фото розмите, темне, засвічене або не приладова панель.\n2. odometer_km: ціле число — загальний пробіг автобуса в кілометрах (НЕ добовий пробіг Trip A / Trip B), або null, якщо нечитабельно.\n3. indicators: масив активних індикаторів несправностей зі списку: \"oil_pressure\", \"brakes\", \"overheating\", \"air_pressure\", \"battery\", \"check_engine\", \"abs\", \"other_warning\". Ігноруй штатні індикатори (габарити, ближнє світло, поворотники, двері). Якщо несправностей немає — [].\n4. confidence: число від 0.0 до 1.0.\n5. notes: короткий коментар українською (1 речення) або \"\".`;\n\nconst SCHEMA = {\n  type: 'object',\n  properties: {\n    is_readable: { type: 'boolean' },\n    odometer_km: { type: 'integer', nullable: true },\n    indicators: {\n      type: 'array',\n      items: {\n        type: 'string',\n        enum: ['oil_pressure', 'brakes', 'overheating', 'air_pressure', 'battery', 'check_engine', 'abs', 'other_warning']\n      }\n    },\n    confidence: { type: 'number' },\n    notes: { type: 'string' }\n  },\n  required: ['is_readable', 'odometer_km', 'indicators', 'confidence', 'notes']\n};\n\nconst out = [];\nconst items = $input.all();\nfor (let idx = 0; idx < items.length; idx++) {\n  const item = items[idx];\n  const base = $('Фото чи діалог').all()[idx].json;\n  if (!item.binary?.data) {\n    out.push({ json: { ...base, gemini_skip: true, ai_error: 'Не вдалося завантажити фото з Telegram' } });\n    continue;\n  }\n  const buf = await this.helpers.getBinaryDataBuffer(idx, 'data');\n  const mimeType = item.binary.data.mimeType || 'image/jpeg';\n  const b64 = buf.toString('base64');\n\n  const gemini_payload = {\n    systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },\n    contents: [{\n      role: 'user',\n      parts: [\n        { text: 'Проаналізуй фото приладової панелі автобуса.' },\n        { inlineData: { mimeType, data: b64 } }\n      ]\n    }],\n    generationConfig: {\n      temperature: 0.1,\n      responseMimeType: 'application/json',\n      responseSchema: SCHEMA\n    }\n  };\n  out.push({ json: { ...base, gemini_skip: false, gemini_payload } });\n}\nreturn out;"
+      },
+      "id": "m1-ss-prep-gemini",
+      "name": "Підготувати запит Gemini",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1200, -180]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.gemini_payload }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "m1-ss-call-gemini",
+      "name": "Gemini Vision (приладка)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1440, -180],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "lbpCredGeminiM10",
+          "name": "LBP Gemini M1"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map((item, k) => {\n  const prev = $('Підготувати запит Gemini').all()[k].json;\n  if (prev.gemini_skip) {\n    return { json: { ev: prev.ev, db: prev.db, ai_result: null, ai_error: prev.ai_error } };\n  }\n  try {\n    const rawText = item.json?.candidates?.[0]?.content?.parts?.[0]?.text;\n    if (!rawText) {\n      const errMsg = item.json?.error?.message || 'Порожня відповідь від Gemini';\n      return { json: { ev: prev.ev, db: prev.db, ai_result: null, ai_error: errMsg } };\n    }\n    const parsed = JSON.parse(rawText);\n    return { json: { ev: prev.ev, db: prev.db, ai_result: parsed, ai_error: null } };\n  } catch (e) {\n    return { json: { ev: prev.ev, db: prev.db, ai_result: null, ai_error: String(e.message || e) } };\n  }\n});"
+      },
+      "id": "m1-ss-parse-gemini",
+      "name": "Розібрати відповідь Gemini",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1680, -180]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(i => ({ json: { ev: i.json.ev, db: i.json.db, ai_result: null, ai_error: null } }));"
+      },
+      "id": "m1-ss-no-photo",
+      "name": "Без фото",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1200, 140]
+    },
+    {
+      "parameters": {
+        "jsCode": "const CRIT_INDICATORS = {\n  oil_pressure: 'низький тиск масла',\n  brakes: 'несправність гальмівної системи',\n  overheating: 'перегрів двигуна',\n  air_pressure: 'низький тиск повітря у пневмосистемі',\n  battery: 'відсутність заряду АКБ'\n};\nconst WARN_INDICATORS = {\n  check_engine: 'Check Engine',\n  abs: 'ABS',\n  other_warning: 'сигнальний індикатор несправності'\n};\nconst CHK_LABELS = {\n  шини: 'Шини',\n  гальма: 'Гальма',\n  світло: 'Світло',\n  рідини: 'Рідини',\n  салон: 'Салон'\n};\n\nfunction kb(buttons) {\n  return {\n    inline_keyboard: buttons.map(row => row.map(b =>\n      b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data }\n    ))\n  };\n}\nfunction msg(chat_id, text, buttons) {\n  const body = { chat_id, text, disable_web_page_preview: true };\n  if (buttons && buttons.length) body.reply_markup = kb(buttons);\n  return { method: 'sendMessage', body };\n}\nfunction edit(chat_id, message_id, text) {\n  return { method: 'editMessageText', body: { chat_id, message_id, text, disable_web_page_preview: true } };\n}\nfunction call(method, body) { return { method, body }; }\n\nfunction formatChecklist(chk) {\n  return Object.entries(CHK_LABELS).map(([k, lbl]) => {\n    const ok = (chk?.[k] || 'ok') === 'ok';\n    return `${ok ? '✅' : '⚠️'} ${lbl}: ${ok ? 'справно' : 'ПРОБЛЕМА'}`;\n  }).join('\\n');\n}\n\nreturn $input.all().map(item => {\n  const { ev, db, ai_result, ai_error } = item.json;\n  const u = ev.user || {};\n  const chat_id = ev.chat_id;\n  const cbData = ev.kind === 'callback' ? (ev.callback?.data || '') : '';\n  const tg_messages = [];\n  const m3_defects = [];\n\n  if (ev.kind === 'callback' && ev.callback?.id) {\n    tg_messages.push(call('answerCallbackQuery', { callback_query_id: ev.callback.id }));\n  }\n\n  // 1. Старт огляду (натиснуто «Почати зміну»)\n  if (cbData === 'm1:shift:start') {\n    if (db.active_shift) {\n      tg_messages.push(msg(\n        chat_id,\n        `ℹ️ У вас уже відкрита зміна на автобусі №${db.active_shift.board_no}.`,\n        [[{ text: '◀️ Головне меню М1', data: 'm1:menu' }]]\n      ));\n      return { json: { chat_id, state_action: 'none', db_commit: false, tg_messages, m3_defects } };\n    }\n    const a = db.assignment;\n    if (!a) {\n      tg_messages.push(msg(\n        chat_id,\n        '📅 На сьогодні для вас немає запланованого наряду. Зверніться до диспетчера.',\n        [[{ text: '◀️ Головне меню М1', data: 'm1:menu' }]]\n      ));\n      return { json: { chat_id, state_action: 'none', db_commit: false, tg_messages, m3_defects } };\n    }\n\n    const ctx = {\n      assignment_id: a.assignment_id,\n      vehicle_id: a.vehicle_id,\n      board_no: a.board_no,\n      plate: a.plate,\n      model_name: a.model_name,\n      route_number: a.route_number,\n      departure_no: a.departure_no,\n      start_time: a.start_time,\n      end_time: a.end_time,\n      checklist: { шини: 'ok', гальма: 'ok', світло: 'ok', рідини: 'ok', салон: 'ok' }\n    };\n\n    const text = `🚌 Передрейсовий огляд\\nМаршрут ${a.route_number}, вихід ${a.departure_no} (${a.start_time}–${a.end_time})\\n` +\n      `Автобус №${a.board_no} (${a.model_name}, ${a.plate})\\n\\n` +\n      `Перевірте стан 5 вузлів (шини, гальма, світло, технічні рідини, салон):`;\n    // Розкладка c|c (сумісна зі спільним відправником)\n    const btns = [\n      [{ text: '✅ Усе справно (5/5)', data: 'm1:chk:all_ok' }],\n      [{ text: '⚠️ Вказати несправність', data: 'm1:chk:issues' }]\n    ];\n    tg_messages.push(msg(chat_id, text, btns));\n    return { json: { chat_id, state_action: 'upsert', step: 'checklist', context: ctx, db_commit: false, tg_messages, m3_defects } };\n  }\n\n  // 2. Вибір несправностей у чеклісті (розкладка cc|cc)\n  if (cbData === 'm1:chk:issues') {\n    if (u.state_step !== 'checklist' || !u.state_context?.vehicle_id) {\n      tg_messages.push(msg(chat_id, 'Сесія огляду застаріла. Почніть знову:', [[{ text: '🚌 Почати зміну', data: 'm1:shift:start' }]]));\n      return { json: { chat_id, state_action: 'clear', db_commit: false, tg_messages, m3_defects } };\n    }\n    const btns = [\n      [\n        { text: '🛑 Гальма', data: 'm1:chk:bad:гальма' },\n        { text: '🛞 Шини', data: 'm1:chk:bad:шини' }\n      ],\n      [\n        { text: '💧 Рідини / 💡 Світло', data: 'm1:chk:bad:рідини' },\n        { text: '💺 Салон', data: 'm1:chk:bad:салон' }\n      ]\n    ];\n    tg_messages.push(msg(chat_id, 'Оберіть вузол, де виявлено несправність:', btns));\n    return { json: { chat_id, state_action: 'none', db_commit: false, tg_messages, m3_defects } };\n  }\n\n  if (cbData.startsWith('m1:chk:bad:')) {\n    if (u.state_step !== 'checklist' || !u.state_context?.vehicle_id) {\n      tg_messages.push(msg(chat_id, 'Сесія огляду застаріла. Почніть знову:', [[{ text: '🚌 Почати зміну', data: 'm1:shift:start' }]]));\n      return { json: { chat_id, state_action: 'clear', db_commit: false, tg_messages, m3_defects } };\n    }\n    const key = cbData.split(':')[3];\n    const ctx = JSON.parse(JSON.stringify(u.state_context));\n    if (ctx.checklist && key in ctx.checklist) ctx.checklist[key] = 'problem';\n\n    if (ev.callback?.message_id) {\n      tg_messages.push(edit(chat_id, ev.callback.message_id, `⚠️ Зафіксовано несправність: ${CHK_LABELS[key] || key}`));\n    }\n    const btns = [\n      [\n        { text: '📸 Далі: фото приладки', data: 'm1:chk:all_ok' },\n        { text: '➕ Ще несправність', data: 'm1:chk:issues' }\n      ]\n    ];\n    tg_messages.push(msg(chat_id, `Поточний чекліст:\\n${formatChecklist(ctx.checklist)}`, btns));\n    return { json: { chat_id, state_action: 'upsert', step: 'checklist', context: ctx, db_commit: false, tg_messages, m3_defects } };\n  }\n\n  // 3. Чекліст завершено -> запит фото приладової панелі\n  if (cbData === 'm1:chk:all_ok') {\n    if (u.state_step !== 'checklist' || !u.state_context?.vehicle_id) {\n      tg_messages.push(msg(chat_id, 'Сесія огляду застаріла. Почніть знову:', [[{ text: '🚌 Почати зміну', data: 'm1:shift:start' }]]));\n      return { json: { chat_id, state_action: 'clear', db_commit: false, tg_messages, m3_defects } };\n    }\n    const ctx = JSON.parse(JSON.stringify(u.state_context));\n    if (ev.callback?.message_id) {\n      tg_messages.push(edit(chat_id, ev.callback.message_id, `📋 Чекліст зафіксовано (автобус №${ctx.board_no}):\\n${formatChecklist(ctx.checklist)}`));\n    }\n    const btns = [\n      [\n        { text: '⌨️ Ввести пробіг вручну', data: 'm1:odo:manual' },\n        { text: '❌ Скасувати', data: 'm1:cancel' }\n      ]\n    ];\n    tg_messages.push(msg(\n      chat_id,\n      `📸 Надішліть чітке фото приладової панелі автобуса №${ctx.board_no}, щоб було видно загальний пробіг та сигнальні індикатори.`,\n      btns\n    ));\n    return { json: { chat_id, state_action: 'upsert', step: 'awaiting_dash_photo', context: ctx, db_commit: false, tg_messages, m3_defects } };\n  }\n\n  // 4. Перехід до ручного вводу пробігу\n  if (cbData === 'm1:odo:manual') {\n    if (!['awaiting_dash_photo', 'awaiting_odo_manual'].includes(u.state_step) || !u.state_context?.vehicle_id) {\n      tg_messages.push(msg(chat_id, 'Сесія огляду застаріла. Почніть знову:', [[{ text: '🚌 Почати зміну', data: 'm1:shift:start' }]]));\n      return { json: { chat_id, state_action: 'clear', db_commit: false, tg_messages, m3_defects } };\n    }\n    tg_messages.push(msg(\n      chat_id,\n      `⌨️ Введіть поточний пробіг автобуса №${u.state_context.board_no} цілим числом у кілометрах (наприклад: 249860):`,\n      [[{ text: '❌ Скасувати', data: 'm1:cancel' }]]\n    ));\n    return { json: { chat_id, state_action: 'upsert', step: 'awaiting_odo_manual', context: u.state_context, db_commit: false, tg_messages, m3_defects } };\n  }\n\n  // 5. Отримання пробігу (з фото через Gemini АБО ручним текстом)\n  const ctx = u.state_context || {};\n  const veh = db.vehicle_live;\n  if (!ctx.vehicle_id || !veh) {\n    tg_messages.push(msg(chat_id, 'Сесія огляду застаріла. Почніть знову:', [[{ text: '🚌 Почати зміну', data: 'm1:shift:start' }]]));\n    return { json: { chat_id, state_action: 'clear', db_commit: false, tg_messages, m3_defects } };\n  }\n\n  let odoNew = null;\n  let indicators = [];\n  let finalAiJson = null;\n  let photoUrl = null;\n\n  if (u.state_step === 'awaiting_dash_photo') {\n    if (ev.kind !== 'photo') {\n      tg_messages.push(msg(\n        chat_id,\n        '📸 Очікую саме фото приладової панелі (як зображення) або натисніть «Ввести пробіг вручну».',\n        [[{ text: '⌨️ Ввести пробіг вручну', data: 'm1:odo:manual' }, { text: '❌ Скасувати', data: 'm1:cancel' }]]\n      ));\n      return { json: { chat_id, state_action: 'none', db_commit: false, tg_messages, m3_defects } };\n    }\n    if (ai_error || !ai_result || ai_result.is_readable !== true || ai_result.odometer_km == null || (ai_result.confidence ?? 0) < 0.65) {\n      const note = ai_result?.notes ? ` (${ai_result.notes})` : (ai_error ? ` (${ai_error})` : '');\n      tg_messages.push(msg(\n        chat_id,\n        `⚠️ Не вдалося надійно зчитати одометр з фото${note}.\\nНадішліть чіткіше фото або введіть пробіг вручну:`,\n        [[{ text: '⌨️ Ввести пробіг вручну', data: 'm1:odo:manual' }, { text: '❌ Скасувати', data: 'm1:cancel' }]]\n      ));\n      return { json: { chat_id, state_action: 'none', db_commit: false, tg_messages, m3_defects } };\n    }\n    odoNew = Math.round(Number(ai_result.odometer_km));\n    indicators = Array.isArray(ai_result.indicators) ? ai_result.indicators : [];\n    finalAiJson = ai_result;\n    photoUrl = ev.photo_file_id ? `tg_file:${ev.photo_file_id}` : null;\n  } else if (u.state_step === 'awaiting_odo_manual') {\n    const digits = String(ev.text || '').replace(/\\s+/g, '');\n    if (!/^\\d{1,7}$/.test(digits)) {\n      tg_messages.push(msg(\n        chat_id,\n        '⚠️ Введіть коректне ціле число пробігу в кілометрах (лише цифри, наприклад: 249860):',\n        [[{ text: '❌ Скасувати', data: 'm1:cancel' }]]\n      ));\n      return { json: { chat_id, state_action: 'none', db_commit: false, tg_messages, m3_defects } };\n    }\n    odoNew = Number(digits);\n    finalAiJson = { is_readable: false, manual_input: true, odometer_km: odoNew, indicators: [], confidence: 1.0, notes: 'Введено водієм вручну' };\n  } else {\n    tg_messages.push(msg(chat_id, 'Неочікуваний крок. Поверніться в меню:', [[{ text: '◀️ Головне меню М1', data: 'm1:menu' }]]));\n    return { json: { chat_id, state_action: 'clear', db_commit: false, tg_messages, m3_defects } };\n  }\n\n  // Перевірка монотонності пробігу\n  if (!Number.isFinite(odoNew) || odoNew < Number(veh.odometer_km)) {\n    tg_messages.push(msg(\n      chat_id,\n      `⚠️ Вказаний пробіг (${odoNew} км) менший за зафіксований у базі (${veh.odometer_km} км).\\nНадішліть інше фото або введіть правильний пробіг:`,\n      [[{ text: '⌨️ Ввести пробіг вручну', data: 'm1:odo:manual' }, { text: '❌ Скасувати', data: 'm1:cancel' }]]\n    ));\n    return { json: { chat_id, state_action: 'upsert', step: 'awaiting_odo_manual', context: ctx, db_commit: false, tg_messages, m3_defects } };\n  }\n\n  // 6. Правила допуску в коді (Code)\n  const blockReasons = [];\n  const warnings = [];\n  const chk = ctx.checklist || {};\n\n  // А. Чекліст\n  if (chk['гальма'] === 'problem') blockReasons.push('несправність гальм за чеклістом');\n  if (chk['шини'] === 'problem') blockReasons.push('критичний стан шин за чеклістом');\n  if (chk['рідини'] === 'problem') blockReasons.push('проблема з технічними рідинами за чеклістом');\n\n  const badChkLabels = Object.entries(chk).filter(([, v]) => v === 'problem').map(([k]) => CHK_LABELS[k] || k);\n  if (badChkLabels.length > 0) {\n    m3_defects.push({\n      vehicle_id: veh.vehicle_id,\n      source: 'inspection',\n      text: `Передрейсовий огляд (борт №${veh.board_no}): виявлено проблему — ${badChkLabels.join(', ')}`,\n      photo_url: photoUrl,\n      reporter_chat_id: chat_id\n    });\n  }\n\n  // Б. Індикатори на панелі з Gemini\n  const critFound = indicators.filter(ind => ind in CRIT_INDICATORS);\n  const warnFound = indicators.filter(ind => ind in WARN_INDICATORS);\n  if (critFound.length > 0) {\n    const desc = critFound.map(i => CRIT_INDICATORS[i]).join(', ');\n    blockReasons.push(`критичний індикатор на панелі (${desc})`);\n    m3_defects.push({\n      vehicle_id: veh.vehicle_id,\n      source: 'inspection',\n      text: `Приладова панель (борт №${veh.board_no}): горить індикатор — ${desc}`,\n      photo_url: photoUrl,\n      reporter_chat_id: chat_id\n    });\n  }\n  if (warnFound.length > 0) {\n    const desc = warnFound.map(i => WARN_INDICATORS[i]).join(', ');\n    warnings.push(`індикатор попередження на панелі: ${desc}`);\n    m3_defects.push({\n      vehicle_id: veh.vehicle_id,\n      source: 'inspection',\n      text: `Приладова панель (борт №${veh.board_no}): активний індикатор — ${desc}`,\n      photo_url: photoUrl,\n      reporter_chat_id: chat_id\n    });\n  }\n\n  // В. Відкриті критичні заявки з М3 (v_open_critical)\n  const openCrit = Array.isArray(db.open_critical) ? db.open_critical : [];\n  if (openCrit.length > 0) {\n    const t = openCrit[0];\n    blockReasons.push(`відкрита критична заявка ремзони #${t.ticket_id} (${t.node}: ${t.text})`);\n  }\n\n  // Г. Поточний статус автобуса\n  if (['У_РЕМОНТІ', 'ЗНЯТО_З_ЛІНІЇ'].includes(veh.vehicle_status)) {\n    blockReasons.push(`статус автобуса «${veh.vehicle_status}»`);\n  }\n\n  // Д. Страховка і техогляд\n  const today = db.today_kyiv;\n  if (veh.insurance_until && veh.insurance_until < today) {\n    blockReasons.push(`прострочена страховка (діяла до ${veh.insurance_until})`);\n  }\n  if (veh.inspection_until && veh.inspection_until < today) {\n    blockReasons.push(`прострочений техогляд (діяв до ${veh.inspection_until})`);\n  }\n\n  // Е. Пробіг до планового ТО\n  const kmToService = Number(veh.next_service_km) - odoNew;\n  if (kmToService <= 0) {\n    blockReasons.push(`перевищено пробіг планового ТО (${odoNew} / ${veh.next_service_km} км)`);\n    m3_defects.push({\n      vehicle_id: veh.vehicle_id,\n      source: 'planned_to',\n      text: `Автобус №${veh.board_no} досяг пробігу планового ТО (${odoNew} / ${veh.next_service_km} км)`,\n      photo_url: photoUrl,\n      reporter_chat_id: chat_id\n    });\n  } else if (kmToService <= 500) {\n    warnings.push(`до планового ТО залишилось ${kmToService} км`);\n    if (kmToService <= 300) {\n      m3_defects.push({\n        vehicle_id: veh.vehicle_id,\n        source: 'planned_to',\n        text: `Автобус №${veh.board_no} наблизився до планового ТО (залишилось ${kmToService} км)`,\n        photo_url: photoUrl,\n        reporter_chat_id: chat_id\n      });\n    }\n  }\n\n  const admitted = blockReasons.length === 0;\n  const rejectReason = admitted ? null : blockReasons.join('; ');\n\n  // Повідомлення водію\n  if (admitted) {\n    const warnBlock = warnings.length ? `\\n⚠️ Зверніть увагу: ${warnings.join('; ')}.` : '';\n    tg_messages.push(msg(\n      chat_id,\n      `✅ Допуск на лінію ДОЗВОЛЕНО!\\nАвтобус №${veh.board_no} (${veh.plate})\\nПочатковий пробіг: ${odoNew} км${warnBlock}\\n\\nУвімкніть трансляцію геолокації перед виїздом на маршрут.`,\n      [[{ text: '◀️ Головне меню М1', data: 'm1:menu' }]]\n    ));\n  } else {\n    tg_messages.push(msg(\n      chat_id,\n      `🚫 У допуску на лінію ВІДМОВЛЕНО!\\nАвтобус №${veh.board_no} (${veh.plate})\\nПричина: ${rejectReason}\\n\\nДиспетчера сповіщено для призначення резервного автобуса.`,\n      [[{ text: '◀️ Головне меню М1', data: 'm1:menu' }]]\n    ));\n    // Сповіщення всім диспетчерам\n    const dispChats = Array.isArray(db.dispatcher_chats) ? db.dispatcher_chats : [];\n    for (const dChat of dispChats) {\n      tg_messages.push(msg(\n        dChat,\n        `🚨 НЕ ДОПУЩЕНО НА ЛІНІЮ\\nАвтобус №${veh.board_no} (${veh.plate}) · маршрут ${ctx.route_number}, вихід ${ctx.departure_no}\\nВодій: ${db.driver?.full_name || 'Водій'}\\nПричина: ${rejectReason}\\nПотрібна заміна автобуса.`\n      ));\n    }\n  }\n\n  return {\n    json: {\n      chat_id,\n      state_action: 'clear',\n      db_commit: true,\n      commit: {\n        assignment_id: ctx.assignment_id,\n        vehicle_id: veh.vehicle_id,\n        driver_id: db.driver?.id,\n        odometer_start: odoNew,\n        admitted,\n        reject_reason: rejectReason,\n        checklist: chk,\n        photo_url: photoUrl,\n        ai_result: finalAiJson\n      },\n      tg_messages,\n      m3_defects\n    }\n  };\n});"
+      },
+      "id": "m1-ss-decision",
+      "name": "Логіка огляду і допуску",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1960, 0]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH p AS (SELECT $1::jsonb AS d),\ndel AS (\n  DELETE FROM bot_state\n  WHERE chat_id = ((SELECT d->>'chat_id' FROM p))::bigint\n    AND (SELECT d->>'state_action' FROM p) = 'clear'\n),\nups AS (\n  INSERT INTO bot_state (chat_id, module, step, context, updated_at)\n  SELECT\n    ((SELECT d->>'chat_id' FROM p))::bigint,\n    'm1',\n    (SELECT d->>'step' FROM p),\n    COALESCE((SELECT d->'context' FROM p), '{}'::jsonb),\n    now()\n  WHERE (SELECT d->>'state_action' FROM p) = 'upsert'\n  ON CONFLICT (chat_id) DO UPDATE\n  SET module = EXCLUDED.module,\n      step = EXCLUDED.step,\n      context = EXCLUDED.context,\n      updated_at = now()\n),\nins_shift AS (\n  INSERT INTO shifts (assignment_id, vehicle_id, driver_id, started_at, ended_at, odometer_start, admitted, reject_reason)\n  SELECT\n    NULLIF(d->'commit'->>'assignment_id', '')::int,\n    (d->'commit'->>'vehicle_id')::int,\n    (d->'commit'->>'driver_id')::int,\n    now(),\n    CASE WHEN (d->'commit'->>'admitted')::boolean THEN NULL ELSE now() END,\n    (d->'commit'->>'odometer_start')::int,\n    (d->'commit'->>'admitted')::boolean,\n    NULLIF(d->'commit'->>'reject_reason', '')\n  FROM p\n  WHERE (d->>'db_commit')::boolean = true\n  RETURNING id, vehicle_id, odometer_start, admitted, reject_reason\n),\nins_insp AS (\n  INSERT INTO inspections (shift_id, checklist, photo_url, ai_result)\n  SELECT\n    s.id,\n    COALESCE((SELECT d->'commit'->'checklist' FROM p), '{}'::jsonb),\n    NULLIF((SELECT d->'commit'->>'photo_url' FROM p), ''),\n    (SELECT d->'commit'->'ai_result' FROM p)\n  FROM ins_shift s\n  RETURNING id\n),\nupd_veh AS (\n  UPDATE vehicles v\n  SET odometer_km = GREATEST(v.odometer_km, s.odometer_start),\n      status = CASE WHEN s.admitted THEN 'ДОПУЩЕНО' ELSE 'НЕ_ДОПУЩЕНО' END\n  FROM ins_shift s\n  WHERE v.id = s.vehicle_id\n  RETURNING v.id, v.status\n),\nins_ev AS (\n  INSERT INTO vehicle_events (vehicle_id, module, type, payload)\n  SELECT\n    s.vehicle_id,\n    'm1',\n    CASE WHEN s.admitted THEN 'ADMITTED' ELSE 'NOT_ADMITTED' END,\n    jsonb_build_object('shift_id', s.id, 'odometer_km', s.odometer_start, 'reason', s.reject_reason)\n  FROM ins_shift s\n  RETURNING id\n)\nSELECT\n  (SELECT id FROM ins_shift) AS shift_id,\n  (SELECT status FROM upd_veh) AS new_vehicle_status;",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify($json) }}"
+        }
+      },
+      "id": "m1-ss-db-commit",
+      "name": "Записати огляд і допуск у БД",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [2220, 0],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const out = [];\nfor (const item of $('Логіка огляду і допуску').all()) {\n  for (const m of (item.json.tg_messages || [])) {\n    out.push({ json: m });\n  }\n}\nreturn out;"
+      },
+      "id": "m1-ss-unpack-tg",
+      "name": "Розгорнути повідомлення",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2480, -100]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lbpTgSendStaff00"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "m1-ss-send",
+      "name": "Telegram: надіслати",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [2740, -100]
+    },
+    {
+      "parameters": {
+        "jsCode": "const out = [];\nfor (const item of $('Логіка огляду і допуску').all()) {\n  for (const d of (item.json.m3_defects || [])) {\n    out.push({ json: d });\n  }\n}\nreturn out;"
+      },
+      "id": "m1-ss-unpack-m3",
+      "name": "Розгорнути дефекти для М3",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2480, 140]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/m3/defect",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "m1-ss-call-m3",
+      "name": "Надіслати дефект у М3",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2740, 140],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Виклик з іншого workflow": {
+      "main": [[{ "node": "Отримати дані зміни", "type": "main", "index": 0 }]]
+    },
+    "Отримати дані зміни": {
+      "main": [[{ "node": "Чи є фото приладки", "type": "main", "index": 0 }]]
+    },
+    "Чи є фото приладки": {
+      "main": [[{ "node": "Фото чи діалог", "type": "main", "index": 0 }]]
+    },
+    "Фото чи діалог": {
+      "main": [
+        [{ "node": "Завантажити фото з TG", "type": "main", "index": 0 }],
+        [{ "node": "Без фото", "type": "main", "index": 0 }]
+      ]
+    },
+    "Завантажити фото з TG": {
+      "main": [[{ "node": "Підготувати запит Gemini", "type": "main", "index": 0 }]]
+    },
+    "Підготувати запит Gemini": {
+      "main": [[{ "node": "Gemini Vision (приладка)", "type": "main", "index": 0 }]]
+    },
+    "Gemini Vision (приладка)": {
+      "main": [[{ "node": "Розібрати відповідь Gemini", "type": "main", "index": 0 }]]
+    },
+    "Розібрати відповідь Gemini": {
+      "main": [[{ "node": "Логіка огляду і допуску", "type": "main", "index": 0 }]]
+    },
+    "Без фото": {
+      "main": [[{ "node": "Логіка огляду і допуску", "type": "main", "index": 0 }]]
+    },
+    "Логіка огляду і допуску": {
+      "main": [[{ "node": "Записати огляд і допуск у БД", "type": "main", "index": 0 }]]
+    },
+    "Записати огляд і допуск у БД": {
+      "main": [
+        [{ "node": "Розгорнути повідомлення", "type": "main", "index": 0 }],
+        [{ "node": "Розгорнути дефекти для М3", "type": "main", "index": 0 }]
+      ]
+    },
+    "Розгорнути повідомлення": {
+      "main": [[{ "node": "Telegram: надіслати", "type": "main", "index": 0 }]]
+    },
+    "Розгорнути дефекти для М3": {
+      "main": [[{ "node": "Надіслати дефект у М3", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "timezone": "Europe/Kyiv"
+  }
+}

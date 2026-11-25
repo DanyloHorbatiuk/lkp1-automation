@@ -1,0 +1,41 @@
+[
+  {
+    "file": "dashboard1.png",
+    "latency_sec": 8.36,
+    "result": {
+      "is_readable": true,
+      "odometer_km": 300250,
+      "indicators": [
+        "oil_pressure",
+        "brakes",
+        "battery"
+      ],
+      "confidence": 0.98,
+      "notes": "На панелі зафіксовано активні індикатори тиску масла, акумулятора та гальмівної системи."
+    }
+  },
+  {
+    "file": "dashboard2.png",
+    "latency_sec": 5.08,
+    "result": {
+      "is_readable": true,
+      "odometer_km": 267469,
+      "indicators": [
+        "check_engine"
+      ],
+      "confidence": 0.95,
+      "notes": "Увімкнено індикатор несправності двигуна (Check Engine)."
+    }
+  },
+  {
+    "file": "dashboard3.png",
+    "latency_sec": 4.24,
+    "result": {
+      "is_readable": false,
+      "odometer_km": null,
+      "indicators": [],
+      "confidence": 0.0,
+      "notes": "На фото зображено інтер'єр легкового автомобіля, а не приладову панель автобуса."
+    }
+  }
+]

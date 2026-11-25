@@ -1,0 +1,46 @@
+{
+  "type": "object",
+  "properties": {
+    "is_readable": {
+      "type": "boolean",
+      "description": "Чи придатне фото для зчитування приладової панелі."
+    },
+    "odometer_km": {
+      "type": "integer",
+      "nullable": true,
+      "description": "Загальний пробіг автобуса у кілометрах (без Trip A/B) або null, якщо нечитабельно."
+    },
+    "indicators": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "oil_pressure",
+          "brakes",
+          "overheating",
+          "air_pressure",
+          "battery",
+          "check_engine",
+          "abs",
+          "other_warning"
+        ]
+      },
+      "description": "Список активних індикаторів несправностей на панелі."
+    },
+    "confidence": {
+      "type": "number",
+      "description": "Впевненість розпізнавання від 0.0 до 1.0."
+    },
+    "notes": {
+      "type": "string",
+      "description": "Короткий коментар українською щодо якості фото або індикаторів."
+    }
+  },
+  "required": [
+    "is_readable",
+    "odometer_km",
+    "indicators",
+    "confidence",
+    "notes"
+  ]
+}
