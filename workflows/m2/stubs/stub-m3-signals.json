@@ -1,0 +1,236 @@
+{
+  "id": "lbpM2StubM3Sig00",
+  "name": "M2 · ЗАГЛУШКА М3 (сигнали ремзони для тестів, видалити при інтеграції)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "m2-dev/m3-pull",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "1b2257e8-3b1a-58f7-b106-9f4b2fb173c2",
+      "name": "POST /webhook/m2-dev/m3-pull",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "98a65f4b-dd5a-5862-9e97-94c3261ae6f3"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH b AS (SELECT $1::jsonb AS j),\nv AS (SELECT id, board_no FROM vehicles, b WHERE board_no = coalesce(b.j->>'board_no', b.j->>'board_number')),\nt AS (INSERT INTO tickets (vehicle_id, source, text, node, severity, status)\n      SELECT v.id, 'driver', coalesce(b.j->>'text', 'педаль гальм провалюється'), 'гальма', 'CRITICAL', 'new' FROM v, b\n      RETURNING id, vehicle_id),\ns AS (UPDATE vehicles SET status = 'ЗНЯТО_З_ЛІНІЇ' WHERE id = (SELECT vehicle_id FROM t) RETURNING id),\ne AS (INSERT INTO vehicle_events (vehicle_id, module, type, payload)\n      SELECT vehicle_id, 'm3', 'PULLED', jsonb_build_object('ticket_id', id, 'stub', true) FROM t RETURNING id)\nSELECT t.id AS ticket_id, t.vehicle_id, nullif(b.j->>'lat','')::float8 AS lat, nullif(b.j->>'lon','')::float8 AS lon\nFROM t, b",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify($json.body || {}) }}"
+        }
+      },
+      "id": "2646aa31-1898-5f3f-a7d4-6ce15d3a04d1",
+      "name": "Як М3: заявка CRITICAL + ЗНЯТО_З_ЛІНІЇ",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        240,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/m2/vehicle-pulled",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ vehicle_id: $json.vehicle_id, ticket_id: $json.ticket_id, lat: $json.lat, lon: $json.lon }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "0f3f19e9-05cf-5970-a189-3045f4d7e3a1",
+      "name": "POST /webhook/m2/vehicle-pulled",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "53bbfee8-bba9-5bc1-b33f-6eaebf351f8e",
+      "name": "Відповідь",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "m2-dev/m3-ready",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "c30472d2-2523-5e0f-9b39-0ba8d0758545",
+      "name": "POST /webhook/m2-dev/m3-ready",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        250
+      ],
+      "webhookId": "7bb77e11-597e-5b84-9be9-fa5178e27551"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH v AS (SELECT id FROM vehicles WHERE board_no = coalesce($1::jsonb->>'board_no', $1::jsonb->>'board_number')),\nt AS (UPDATE tickets SET status = 'done', closed_at = now()\n      WHERE vehicle_id = (SELECT id FROM v) AND status NOT IN ('done','cancelled') RETURNING id),\ns AS (UPDATE vehicles SET status = 'У_РЕМОНТІ' WHERE id = (SELECT id FROM v) AND status = 'ЗНЯТО_З_ЛІНІЇ' RETURNING id),\ne AS (INSERT INTO vehicle_events (vehicle_id, module, type, payload) SELECT id, 'm3', 'IN_REPAIR', '{\"stub\": true}' FROM s RETURNING id)\nSELECT (SELECT id FROM v) AS vehicle_id, (SELECT max(id) FROM t) AS ticket_id",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify($json.body || {}) }}"
+        }
+      },
+      "id": "9814d266-1d9c-51d3-9c19-847ab4241eb7",
+      "name": "Як М3: ремонт завершено",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        240,
+        250
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/m2/vehicle-ready",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ vehicle_id: $json.vehicle_id, ticket_id: $json.ticket_id }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "13d02f35-7584-534c-a08c-02a869a9c634",
+      "name": "POST /webhook/m2/vehicle-ready",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        250
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "b4a3c84a-0e45-5bf4-ba22-46f97d5bc166",
+      "name": "Відповідь (ready)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        250
+      ]
+    }
+  ],
+  "connections": {
+    "POST /webhook/m2-dev/m3-pull": {
+      "main": [
+        [
+          {
+            "node": "Як М3: заявка CRITICAL + ЗНЯТО_З_ЛІНІЇ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Як М3: заявка CRITICAL + ЗНЯТО_З_ЛІНІЇ": {
+      "main": [
+        [
+          {
+            "node": "POST /webhook/m2/vehicle-pulled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST /webhook/m2/vehicle-pulled": {
+      "main": [
+        [
+          {
+            "node": "Відповідь",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST /webhook/m2-dev/m3-ready": {
+      "main": [
+        [
+          {
+            "node": "Як М3: ремонт завершено",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Як М3: ремонт завершено": {
+      "main": [
+        [
+          {
+            "node": "POST /webhook/m2/vehicle-ready",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST /webhook/m2/vehicle-ready": {
+      "main": [
+        [
+          {
+            "node": "Відповідь (ready)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "timezone": "Europe/Kyiv"
+  },
+  "pinData": {},
+  "versionId": "69435f8a-603a-54c1-819e-1dca789797b1",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

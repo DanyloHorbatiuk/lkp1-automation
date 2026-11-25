@@ -1,0 +1,476 @@
+{
+  "id": "lbpM2Replace0000",
+  "name": "M2 · Заміна автобуса",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "m2/vehicle-pulled",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "56a11e53-7569-56f1-8b88-0bda7a1f98dc",
+      "name": "Сигнал від М3 (POST /webhook/m2/vehicle-pulled)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "e5cf2818-acb3-51aa-94e8-c56d3e0b0018"
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $input.first().json.body || {};\nreturn [{ json: { ...b, signal_at: new Date().toISOString() } }];"
+      },
+      "id": "400d450e-4c30-5e5f-b7a7-80b54f7573a1",
+      "name": "Вхідні дані",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT m2_replacement_candidates($1::jsonb) AS r",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify($json) }}"
+        }
+      },
+      "id": "808e3bbf-d8f7-5d44-b517-2d7c78ceeae2",
+      "name": "Кандидати",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6b3f7dfe-1c40-5733-b3b6-7e583ee1e4d1",
+              "leftValue": "={{ $json.r.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1650c047-3f3c-565c-8b36-c7a3b99e957f",
+      "name": "Є кандидати?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Матриця часу доїзду: усі кандидати (звідки) → точка сходу (куди). Один запит до ORS.\nconst r = $input.first().json.r;\nconst locations = r.candidates.map(c => [c.origin_lon, c.origin_lat]);\nlocations.push([r.point.lon, r.point.lat]);\nreturn [{ json: { url: r.ors_base_url + '/v2/matrix/driving-car',\n  body: { locations, sources: r.candidates.map((_, k) => k), destinations: [r.candidates.length], metrics: ['duration', 'distance'] } } }];"
+      },
+      "id": "7b73ea8a-f000-5174-9eec-bb6baf642fae",
+      "name": "Запит ORS",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 8000
+        }
+      },
+      "id": "f22e942f-4c08-5d56-b93c-4ca594750024",
+      "name": "OpenRouteService: час доїзду",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        -100
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "lbpCredORS000000",
+          "name": "LBP OpenRouteService"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Найкращий = мінімальний час доїзду + 15 хв штрафу, якщо автобус ще не пройшов огляд.\n// Якщо ORS недоступний — оцінка за прямою відстанню (×1.4 на вулиці, 25 км/год).\nconst r = $('Кандидати').first().json.r;\nconst ors = $input.first().json || {};\nconst hav = (a, b, c, d) => { const R = 6371000, t = x => x * Math.PI / 180;\n  const h = Math.sin(t(c - a) / 2) ** 2 + Math.cos(t(a)) * Math.cos(t(c)) * Math.sin(t(d - b) / 2) ** 2;\n  return 2 * R * Math.asin(Math.sqrt(h)); };\nconst useOrs = Array.isArray(ors.durations) && ors.durations.length === r.candidates.length;\nconst scored = r.candidates.map((c, k) => {\n  const dist = useOrs ? ors.distances[k][0] : hav(c.origin_lat, c.origin_lon, r.point.lat, r.point.lon) * 1.4;\n  const eta = useOrs ? ors.durations[k][0] : dist / (25 / 3.6);\n  return { ...c, eta_sec: Math.round(eta), distance_m: Math.round(dist),\n           score: eta + (c.needs_inspection ? Number(r.penalty_sec || 900) : 0) };\n}).sort((a, b) => a.score - b.score);\nconst best = scored[0];\nconst inp = $('Вхідні дані').first().json;\nreturn [{ json: {\n  old_assignment_id: r.old.assignment_id, vehicle_id: best.vehicle_id, driver_id: r.driver.driver_id,\n  eta_sec: best.eta_sec, distance_m: best.distance_m, eta_source: useOrs ? 'ors' : 'estimate',\n  lat: r.point.lat, lon: r.point.lon, ticket_id: inp.ticket_id ?? null, signal_at: inp.signal_at,\n  alternatives: scored.slice(1).map(s => ({ board_no: s.board_no, eta_min: Math.round(s.eta_sec / 60) })),\n} }];"
+      },
+      "id": "fa31e58e-64c9-5c39-be41-bea13016186d",
+      "name": "Вибір найкращого",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT m2_apply_replacement($1::jsonb) AS r",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify($json) }}"
+        }
+      },
+      "id": "129773c7-f155-5bc0-8688-d90ff5772ced",
+      "name": "Застосувати заміну",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1680,
+        -100
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// msg(chat_id, text, buttons?) → item для вузла «Telegram: надіслати»\n// buttons: [[{text, data}|{text, url}], ...]\nfunction msg(chat_id, text, buttons) {\n  const body = { chat_id, text, disable_web_page_preview: true };\n  if (buttons && buttons.length) body.reply_markup = { inline_keyboard: buttons.map(row => row.map(b =>\n      b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data })) };\n  return { json: { method: 'sendMessage', body } };\n}\nfunction call(method, body) { return { json: { method, body } }; }\nconst toArr = (x) => Array.isArray(x) ? x : (x == null ? [] : [x]);\n\nconst r = $input.first().json.r;\nconst c = $('Кандидати').first().json.r;\nconst sel = $('Вибір найкращого').first().json;\nconst out = [];\nif (!r.ok) return [];\nconst nav = `https://www.google.com/maps/dir/?api=1&destination=${sel.lat},${sel.lon}&travelmode=driving`;\nif (r.driver_chat_id) {\n  out.push(call('sendLocation', { chat_id: r.driver_chat_id, latitude: sel.lat, longitude: sel.lon }));\n  out.push(msg(r.driver_chat_id,\n    `🚨 ТЕРМІНОВИЙ НАРЯД — заміна автобуса\\nВиїжджайте на автобусі №${r.new_board}\\n` +\n    `Маршрут ${r.route_number} (${r.route_name}), вихід ${r.departure_no}\\n` +\n    `Точка заміни: біля «${c.point.nearest_stop}» (замість №${r.old_board})\\n` +\n    `Час доїзду: ~${r.eta_min} хв (прибуття ${r.expected_arrival})\\nДалі — ${r.trips_moved} рейсів за розкладом виходу.`,\n    [[{ text: '🧭 Навігація', url: nav }], [{ text: '✅ Прийняв', data: `m2:c:${r.assignment_id}` }]]));\n}\nif (r.old_driver_chat_id) out.push(msg(r.old_driver_chat_id,\n  `Автобус №${r.old_board} знято з лінії. Заміна — №${r.new_board}, прибуде ~${r.expected_arrival} до «${c.point.nearest_stop}». Пасажирів маршруту повідомлено.`));\nconst alt = sel.alternatives.length ? `\\nІнші варіанти: ${sel.alternatives.map(a => '№' + a.board_no + ' ' + a.eta_min + ' хв').join(', ')}` : '';\nfor (const d of toArr(r.dispatcher_chats)) out.push(msg(d,\n  `🔁 Заміна автобуса\\n№${r.old_board} знято з лінії (маршрут ${r.route_number}, вихід ${r.departure_no}).\\n` +\n  `Призначено №${r.new_board}, водій ${r.driver_name}${r.driver_chat_id ? '' : ' (без Telegram — зателефонуйте!)'}.\\n` +\n  `Доїзд ${r.eta_min} хв (${sel.eta_source === 'ors' ? 'OpenRouteService' : 'оцінка без ORS'}), прибуття ${r.expected_arrival}.\\n` +\n  `Рішення за ${r.decision_sec} с від сигналу ремзони.` + alt));\nreturn out;"
+      },
+      "id": "ed9aba9d-6e1c-56bd-8518-a3f83b2f437e",
+      "name": "Повідомлення",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lbpTgSendStaff00"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "fd7e84d2-0606-5a30-b5ce-83b49e001c4e",
+      "name": "Telegram: надіслати",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2160,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Контракт /webhook/m4/route-change: {route_id, vehicle_id, eta_min, text} + розширення (лише додані поля)\nconst r = $('Застосувати заміну').first().json.r;\nconst c = $('Кандидати').first().json.r;\nif (!r.ok) return [];\nreturn [{ json: {\n  route_id: r.route_id, vehicle_id: r.old_vehicle_id, eta_min: r.eta_min,\n  text: `Автобус №${r.old_board} маршруту ${r.route_number} тимчасово знято з рейсу. Заміна — автобус №${r.new_board}, прибуде орієнтовно о ${r.expected_arrival} (зупинка «${c.point.nearest_stop}»).`,\n  event_id: `m2-replace-${r.assignment_id}`, new_vehicle_id: r.new_vehicle_id,\n  old_board_no: r.old_board, new_board_no: r.new_board, departure_no: r.departure_no,\n  expected_arrival: r.expected_arrival, expected_arrival_at: r.expected_arrival_at,\n  nearest_stop: c.point.nearest_stop, lat: c.point.lat, lon: c.point.lon,\n} }];"
+      },
+      "id": "612b82c2-f75b-5079-a149-10ecfb240a01",
+      "name": "Подія для М4",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        -100
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/m4/route-change",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 8000
+        }
+      },
+      "id": "c1bafc79-3014-5971-a7c1-44b7bbc858ec",
+      "name": "М4: зміна на маршруті",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2640,
+        -100
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: $('Застосувати заміну').first().json.r.ok,\n  replacement: $('Застосувати заміну').first().json.r.ok ? {\n    assignment_id: $('Застосувати заміну').first().json.r.assignment_id,\n    board_no: $('Застосувати заміну').first().json.r.new_board,\n    driver_name: $('Застосувати заміну').first().json.r.driver_name,\n    eta_min: $('Застосувати заміну').first().json.r.eta_min,\n    expected_arrival_at: $('Застосувати заміну').first().json.r.expected_arrival_at } : null,\n  reason: $('Застосувати заміну').first().json.r.reason || null,\n  decision_sec: $('Застосувати заміну').first().json.r.decision_sec }) }}",
+        "options": {}
+      },
+      "id": "e68a2db8-6d24-5dc4-9627-002067f7d1ba",
+      "name": "Відповідь М3",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2880,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// msg(chat_id, text, buttons?) → item для вузла «Telegram: надіслати»\n// buttons: [[{text, data}|{text, url}], ...]\nfunction msg(chat_id, text, buttons) {\n  const body = { chat_id, text, disable_web_page_preview: true };\n  if (buttons && buttons.length) body.reply_markup = { inline_keyboard: buttons.map(row => row.map(b =>\n      b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data })) };\n  return { json: { method: 'sendMessage', body } };\n}\nfunction call(method, body) { return { json: { method, body } }; }\nconst toArr = (x) => Array.isArray(x) ? x : (x == null ? [] : [x]);\n\nconst r = $input.first().json.r;\nconst texts = { already_replaced: null,\n  no_active_assignment: `ℹ️ Сигнал ремзони: автобус №${r.board_no || '?'} знято, але він зараз не на лінії — заміна не потрібна.`,\n  no_reserve_vehicle: `🆘 Автобус №${r.old && r.old.board_no} знято з лінії (маршрут ${r.old && r.old.route_number}, вихід ${r.old && r.old.departure_no}), але вільного справного резервного автобуса НЕМАЄ. Потрібне рішення диспетчера.`,\n  no_reserve_driver: `🆘 Автобус №${r.old && r.old.board_no} знято з лінії, резервний автобус є, але немає вільного водія в межах норми годин.`,\n  unknown_vehicle: '⚠️ Сигнал ремзони з невідомим автобусом.' };\nconst t = texts[r.reason];\nif (!t) return [];\nreturn toArr(r.dispatcher_chats).map(c => msg(c, t));"
+      },
+      "id": "7eb509af-8839-5c66-a2d0-1ad72dcf870d",
+      "name": "Немає заміни",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        150
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lbpTgSendStaff00"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "78c50719-9c71-5822-81f8-1b09fb348922",
+      "name": "Telegram: надіслати (без заміни)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1200,
+        150
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, reason: $('Кандидати').first().json.r.reason,\n  replacement: $('Кандидати').first().json.r.reason === 'already_replaced'\n    ? { assignment_id: $('Кандидати').first().json.r.replacement_assignment_id, board_no: $('Кандидати').first().json.r.replacement_board } : null }) }}",
+        "options": {}
+      },
+      "id": "6c4ebd5f-18c6-5b96-8ccf-bf49a1f19d53",
+      "name": "Відповідь М3 (без заміни)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1440,
+        150
+      ],
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Сигнал від М3 (POST /webhook/m2/vehicle-pulled)": {
+      "main": [
+        [
+          {
+            "node": "Вхідні дані",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Вхідні дані": {
+      "main": [
+        [
+          {
+            "node": "Кандидати",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Кандидати": {
+      "main": [
+        [
+          {
+            "node": "Є кандидати?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Є кандидати?": {
+      "main": [
+        [
+          {
+            "node": "Запит ORS",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Немає заміни",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Відповідь М3 (без заміни)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Запит ORS": {
+      "main": [
+        [
+          {
+            "node": "OpenRouteService: час доїзду",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouteService: час доїзду": {
+      "main": [
+        [
+          {
+            "node": "Вибір найкращого",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Вибір найкращого": {
+      "main": [
+        [
+          {
+            "node": "Застосувати заміну",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Застосувати заміну": {
+      "main": [
+        [
+          {
+            "node": "Повідомлення",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Подія для М4",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Відповідь М3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Повідомлення": {
+      "main": [
+        [
+          {
+            "node": "Telegram: надіслати",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Подія для М4": {
+      "main": [
+        [
+          {
+            "node": "М4: зміна на маршруті",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Немає заміни": {
+      "main": [
+        [
+          {
+            "node": "Telegram: надіслати (без заміни)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "timezone": "Europe/Kyiv"
+  },
+  "pinData": {},
+  "versionId": "f667272f-1cb8-5a0e-aaf9-1ae715c533ee",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

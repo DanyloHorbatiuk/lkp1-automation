@@ -1,0 +1,130 @@
+{
+  "id": "lbpM2Trips000000",
+  "name": "M2 · Рейси",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "a8e72ef3-9e36-58b3-a8a9-465937c49cbc",
+      "name": "Виклик з іншого workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT m2_detect_trip($1::jsonb) AS r",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify($json) }}"
+        }
+      },
+      "id": "58685e99-a3c6-5613-a8a0-c23663860527",
+      "name": "Зарахувати рейс",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        240,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// msg(chat_id, text, buttons?) → item для вузла «Telegram: надіслати»\n// buttons: [[{text, data}|{text, url}], ...]\nfunction msg(chat_id, text, buttons) {\n  const body = { chat_id, text, disable_web_page_preview: true };\n  if (buttons && buttons.length) body.reply_markup = { inline_keyboard: buttons.map(row => row.map(b =>\n      b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data })) };\n  return { json: { method: 'sendMessage', body } };\n}\nfunction call(method, body) { return { json: { method, body } }; }\nconst toArr = (x) => Array.isArray(x) ? x : (x == null ? [] : [x]);\n\nconst out = [];\nfor (const i of $input.all()) {\n  const r = i.json.r;\n  if (!r.trip || !r.driver_chat_id) continue;\n  out.push(msg(r.driver_chat_id, r.finished\n    ? `🏁 Рейс ${r.trip_no} зараховано (${r.terminal}). Усі рейси виходу виконано: ${r.done}/${r.planned}.`\n    : `✔️ Рейс ${r.trip_no} зараховано (${r.terminal}). Виконано ${r.done}/${r.planned}.`));\n}\nreturn out;"
+      },
+      "id": "d63218d5-93d6-59a0-9412-b8b27b0d0ec9",
+      "name": "Повідомлення",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lbpTgSendStaff00"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "388bf5f3-1d8f-572e-9070-94bfc3730759",
+      "name": "Telegram: надіслати",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Виклик з іншого workflow": {
+      "main": [
+        [
+          {
+            "node": "Зарахувати рейс",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Зарахувати рейс": {
+      "main": [
+        [
+          {
+            "node": "Повідомлення",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Повідомлення": {
+      "main": [
+        [
+          {
+            "node": "Telegram: надіслати",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "timezone": "Europe/Kyiv"
+  },
+  "pinData": {},
+  "versionId": "40e279b4-199d-5310-967b-e9264784ed4a",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

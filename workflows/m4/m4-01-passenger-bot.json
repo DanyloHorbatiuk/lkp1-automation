@@ -1,0 +1,1080 @@
+{
+  "id": "lbpM4PassBot0000",
+  "name": "M4 · Бот пасажирів",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message",
+          "callback_query"
+        ],
+        "additionalFields": {}
+      },
+      "id": "62d5c7c9-fe1f-50e3-b42e-68c4118ee617",
+      "name": "Telegram (бот пасажирів)",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "e2f436b0-458c-5cb2-a4c0-675ec54c966e",
+      "credentials": {
+        "telegramApi": {
+          "id": "lbpCredTgPass000",
+          "name": "LBP Telegram (бот пасажирів)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Перетворює «сирий» update Telegram у єдиний формат для модулів (docs/contracts.md, розд. «Router → модуль»)\nconst out = [];\nfor (const item of $input.all()) {\n  const u = item.json;\n  const m = u.message || u.edited_message || (u.callback_query && u.callback_query.message) || {};\n  const cb = u.callback_query || null;\n  const from = (cb && cb.from) || m.from || {};\n  const chat_id = (m.chat && m.chat.id) || from.id;\n  const p = {\n    update_id: u.update_id,\n    update_type: u.callback_query ? 'callback_query' : (u.edited_message ? 'edited_message' : 'message'),\n    chat_id, message_id: m.message_id,\n    from: { id: from.id, username: from.username || null, first_name: from.first_name || null },\n    kind: 'other', text: null, command: null, command_args: null,\n    callback: null, location: null, voice: null, photo: null,\n    received_at: new Date().toISOString(),\n  };\n  if (cb) {\n    p.kind = 'callback';\n    p.callback = { id: cb.id, data: cb.data || '', message_id: m.message_id, message_text: m.text || null };\n  } else if (m.location) {\n    p.kind = m.location.live_period || u.edited_message ? 'live_location' : 'location';\n    p.location = { lat: m.location.latitude, lon: m.location.longitude,\n                   heading: m.location.heading ?? null, accuracy: m.location.horizontal_accuracy ?? null,\n                   live_period: m.location.live_period ?? null,\n                   ts: new Date(((m.edit_date || m.date) || Date.now() / 1000) * 1000).toISOString() };\n  } else if (m.voice) {\n    p.kind = 'voice'; p.voice = { file_id: m.voice.file_id, duration: m.voice.duration };\n  } else if (m.photo && m.photo.length) {\n    const big = m.photo[m.photo.length - 1];\n    p.kind = 'photo'; p.photo = { file_id: big.file_id, caption: m.caption || null };\n  } else if (typeof m.text === 'string') {\n    p.text = m.text;\n    if (m.text.startsWith('/')) {\n      const [cmd, ...rest] = m.text.trim().split(/\\s+/);\n      p.kind = 'command'; p.command = cmd.split('@')[0].toLowerCase(); p.command_args = rest.join(' ') || null;\n    } else p.kind = 'text';\n  }\n  out.push({ json: p });\n}\nreturn out;"
+      },
+      "id": "66c21cee-b427-55fb-9005-45617f5b2fdd",
+      "name": "Нормалізація",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const p = $input.first().json;\nlet action = 'help', board = null, hint = null;\nif (p.kind === 'command' && p.command === '/start') {\n  const m = /^bus_(\\w+)$/.exec(p.command_args || '');\n  if (m) { action = 'start'; board = m[1]; }\n} else if (p.kind === 'callback' && p.callback.data.startsWith('p4:h:')) {\n  action = 'hint'; hint = p.callback.data.slice(5);\n} else if (['text', 'voice', 'photo'].includes(p.kind)) action = 'report';\nreturn [{ json: { ...p, p4_action: action, board_no: board, hint } }];"
+      },
+      "id": "40d7810a-a649-595f-938d-4878541e044d",
+      "name": "Тип",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "b54de1e0-545d-5228-8ea5-c9651844de91",
+                    "leftValue": "={{ $json.p4_action }}",
+                    "rightValue": "start",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "start"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "455d8ec1-21f2-5c0a-9ba6-0c283692d7e7",
+                    "leftValue": "={{ $json.p4_action }}",
+                    "rightValue": "hint",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "hint"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "f8b9f905-9d98-546d-a307-021545578eaa",
+                    "leftValue": "={{ $json.p4_action }}",
+                    "rightValue": "report",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "report"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "6d7e4052-9691-5552-b730-088578fc285a",
+                    "leftValue": "={{ $json.p4_action }}",
+                    "rightValue": "help",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "help"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "364944f1-8742-592f-8907-af10dfa298c0",
+      "name": "Дія",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT m4_start_session($1::jsonb) AS r",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify($json) }}"
+        }
+      },
+      "id": "4a5556e1-1786-5d5e-b759-c1b5c0a0423e",
+      "name": "Відкрити сесію",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        900,
+        -420
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// msg(chat_id, text, buttons?) → item для вузла «Telegram: надіслати»\n// buttons: [[{text, data}|{text, url}], ...]\nfunction msg(chat_id, text, buttons) {\n  const body = { chat_id, text, disable_web_page_preview: true };\n  if (buttons && buttons.length) body.reply_markup = { inline_keyboard: buttons.map(row => row.map(b =>\n      b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data })) };\n  return { json: { method: 'sendMessage', body } };\n}\nfunction call(method, body) { return { json: { method, body } }; }\nconst toArr = (x) => Array.isArray(x) ? x : (x == null ? [] : [x]);\n\n// target: 'passenger' — бот пасажирів, 'staff' — бот персоналу\nconst P = (m) => { m.json.target = 'passenger'; return m; };\nconst S = (m) => { m.json.target = 'staff'; return m; };\n\nconst r = $input.first().json.r; const chat = $('Тип').first().json.chat_id;\nif (!r.ok) return [P(msg(chat, 'Не вдалося визначити автобус за QR-кодом. Спробуйте відсканувати ще раз.'))];\nconst where = r.on_route ? `маршрут ${r.route_number}${r.route_name ? ' «' + r.route_name + '»' : ''}` : 'зараз не на маршруті';\nreturn [P(msg(chat,\n  `Вітаємо! Ви в автобусі №${r.board_no}, ${where}.\\n\\n` +\n  `Що сталося? Оберіть кнопку або просто напишіть, надішліть голосове чи фото.\\n` +\n  `Ми не збираємо ваших персональних даних — лише відповімо в цьому чаті.`,\n  [[{ text: '🔧 Несправність', data: 'p4:h:DEFECT' }, { text: '🧳 Забута річ', data: 'p4:h:LOST_ITEM' }],\n   [{ text: '⚠️ Небезпечне водіння', data: 'p4:h:SAFETY' }, { text: '🙏 Подякувати', data: 'p4:h:THANKS' }]]))];"
+      },
+      "id": "7168391d-1ec3-5e86-938f-dc1019adfd9f",
+      "name": "Вітання",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        -420
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT m4_set_hint($1::jsonb) AS r",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify($json) }}"
+        }
+      },
+      "id": "9929563d-f1e0-575e-80ba-5043815e0604",
+      "name": "Запамʼятати вибір",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        900,
+        -260
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// msg(chat_id, text, buttons?) → item для вузла «Telegram: надіслати»\n// buttons: [[{text, data}|{text, url}], ...]\nfunction msg(chat_id, text, buttons) {\n  const body = { chat_id, text, disable_web_page_preview: true };\n  if (buttons && buttons.length) body.reply_markup = { inline_keyboard: buttons.map(row => row.map(b =>\n      b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data })) };\n  return { json: { method: 'sendMessage', body } };\n}\nfunction call(method, body) { return { json: { method, body } }; }\nconst toArr = (x) => Array.isArray(x) ? x : (x == null ? [] : [x]);\n\n// target: 'passenger' — бот пасажирів, 'staff' — бот персоналу\nconst P = (m) => { m.json.target = 'passenger'; return m; };\nconst S = (m) => { m.json.target = 'staff'; return m; };\n\nconst r = $input.first().json.r; const p = $('Тип').first().json;\nconst ask = { DEFECT: 'Опишіть, що саме не працює (можна фото).', LOST_ITEM: 'Що за річ, якого кольору і де ви сиділи?',\n              SAFETY: 'Що сталося? Ми передамо керівнику.', THANKS: 'Напишіть кілька слів — передамо водію 🙂' }[p.hint] || 'Опишіть, будь ласка.';\nreturn [P(call('answerCallbackQuery', { callback_query_id: p.callback.id })),\n        P(msg(p.chat_id, r.ok ? ask : 'Спершу відскануйте QR-код у салоні автобуса.'))];"
+      },
+      "id": "9110b798-26d1-52de-b614-0b121aa429db",
+      "name": "Що написати",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// msg(chat_id, text, buttons?) → item для вузла «Telegram: надіслати»\n// buttons: [[{text, data}|{text, url}], ...]\nfunction msg(chat_id, text, buttons) {\n  const body = { chat_id, text, disable_web_page_preview: true };\n  if (buttons && buttons.length) body.reply_markup = { inline_keyboard: buttons.map(row => row.map(b =>\n      b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data })) };\n  return { json: { method: 'sendMessage', body } };\n}\nfunction call(method, body) { return { json: { method, body } }; }\nconst toArr = (x) => Array.isArray(x) ? x : (x == null ? [] : [x]);\n\n// target: 'passenger' — бот пасажирів, 'staff' — бот персоналу\nconst P = (m) => { m.json.target = 'passenger'; return m; };\nconst S = (m) => { m.json.target = 'staff'; return m; };\n\nconst p = $input.first().json;\nif (p.kind === 'callback') return [P(call('answerCallbackQuery', { callback_query_id: p.callback.id }))];\nreturn [P(msg(p.chat_id, 'Відскануйте QR-код у салоні автобуса — так ми знатимемо, про який автобус ідеться. Потім просто опишіть ситуацію.'))];"
+      },
+      "id": "1d4f94ef-5041-58d4-839c-54e99b3992eb",
+      "name": "Довідка",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT m4_check($1::jsonb) AS r",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify($json) }}"
+        }
+      },
+      "id": "ef509cde-d843-5094-a8ed-2f630683f2da",
+      "name": "Сесія і ліміт",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        900,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5e3ad3b4-f99f-5961-bc67-55926faf0a3b",
+              "leftValue": "={{ $json.r.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "fe412c79-1fb5-5f30-b4e9-8c127388b8f4",
+      "name": "Можна?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// msg(chat_id, text, buttons?) → item для вузла «Telegram: надіслати»\n// buttons: [[{text, data}|{text, url}], ...]\nfunction msg(chat_id, text, buttons) {\n  const body = { chat_id, text, disable_web_page_preview: true };\n  if (buttons && buttons.length) body.reply_markup = { inline_keyboard: buttons.map(row => row.map(b =>\n      b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data })) };\n  return { json: { method: 'sendMessage', body } };\n}\nfunction call(method, body) { return { json: { method, body } }; }\nconst toArr = (x) => Array.isArray(x) ? x : (x == null ? [] : [x]);\n\n// target: 'passenger' — бот пасажирів, 'staff' — бот персоналу\nconst P = (m) => { m.json.target = 'passenger'; return m; };\nconst S = (m) => { m.json.target = 'staff'; return m; };\n\nconst r = $input.first().json.r; const chat = $('Тип').first().json.chat_id;\nreturn [P(msg(chat, r.reason === 'rate_limited'\n  ? `Забагато звернень за годину (ліміт ${r.limit}). Спробуйте трохи пізніше.`\n  : 'Спершу відскануйте QR-код у салоні автобуса — так ми знатимемо, про який автобус ідеться.'))];"
+      },
+      "id": "cba9c1c8-adc4-569c-a3c9-c4fb3f2ed1aa",
+      "name": "Відмова",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1340,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT content, schema FROM m4_prompts WHERE name = 'm4_classify'",
+        "options": {}
+      },
+      "id": "527e1ba6-4f1c-57f6-9401-b10392527288",
+      "name": "Промпт",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1340,
+        -100
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b5200a02-bb26-5f9a-a28a-51d43d5794d6",
+              "leftValue": "={{ ['voice','photo'].includes($('Тип').first().json.kind) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8fd9942a-1f89-5a36-937f-47cb1ca78988",
+      "name": "Є файл?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1560,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "get",
+        "fileId": "={{ ($('Тип').first().json.voice || $('Тип').first().json.photo).file_id }}",
+        "download": true,
+        "additionalFields": {}
+      },
+      "id": "d366bf6b-5bc8-5286-912f-0c83985bac35",
+      "name": "Telegram: завантажити файл",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1780,
+        -220
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "lbpCredTgPass000",
+          "name": "LBP Telegram (бот пасажирів)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "binaryToPropery",
+        "binaryPropertyName": "data",
+        "destinationKey": "file_b64",
+        "options": {}
+      },
+      "id": "fea66d6b-b590-5d8d-90cd-6db9c409dddc",
+      "name": "Файл → base64",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        2000,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Промпт і JSON-схема — з таблиці m4_prompts (файли prompts/). Той самий формат, що в scripts/m4_eval.py.\nconst P = $('Промпт').first().json;\nconst p = $('Тип').first().json;\nconst ctx = $('Сесія і ліміт').first().json.r;\nconst b64 = ($input.first().json || {}).file_b64 || null;\nconst HINT = { DEFECT: 'несправність', LOST_ITEM: 'забута річ', SAFETY: 'небезпечне водіння', THANKS: 'подяка' };\nconst head = `Автобус №${ctx.board_no}${ctx.route_number ? ', маршрут ' + ctx.route_number : ''}.` +\n             (ctx.hint ? ` Пасажир обрав кнопку «${HINT[ctx.hint] || ctx.hint}».` : '');\nconst parts = [];\nif (p.kind === 'text') parts.push({ text: head + '\\nЗвернення пасажира (текст):\\n' + p.text });\nif (p.kind === 'voice') { parts.push({ text: head + '\\nЗвернення пасажира — голосове повідомлення (розшифруй у transcript):' });\n                          parts.push({ inline_data: { mime_type: 'audio/ogg', data: b64 } }); }\nif (p.kind === 'photo') { parts.push({ text: head + '\\nЗвернення пасажира — фото' + (p.photo.caption ? ' з підписом: ' + p.photo.caption : '') + ':' });\n                          parts.push({ inline_data: { mime_type: 'image/jpeg', data: b64 } }); }\nreturn [{ json: { url: `${ctx.gemini_base_url}/v1beta/models/${ctx.gemini_model}:generateContent`, body: {\n  systemInstruction: { parts: [{ text: P.content }] }, contents: [{ role: 'user', parts }],\n  generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: P.schema } } } }];"
+      },
+      "id": "e70eccbf-cec3-54d0-8865-0c529a9f380e",
+      "name": "Gemini: запит",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2440,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 45000
+        }
+      },
+      "id": "b76daf84-7864-5395-a18e-58b4a59c0282",
+      "name": "Gemini: класифікація",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2440,
+        -100
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "lbpCredGemini000",
+          "name": "LBP Gemini M4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Відповідь ШІ — завжди JSON за схемою; важливе додатково перевіряємо правилами (вони лише ПІДВИЩУЮТЬ терміновість)\nconst p = $('Тип').first().json;\nconst resp = $input.first().json || {};\nlet ai = {}, aiError = null;\ntry {\n  const txt = resp.candidates[0].content.parts.map(x => x.text || '').join('');\n  try { ai = JSON.parse(txt); } catch (e) { ai = JSON.parse((txt.match(/\\{[\\s\\S]*\\}/) || ['{}'])[0]); }\n} catch (e) { aiError = resp.error ? (resp.error.message || 'gemini error') : 'no answer'; }\nconst CATS = ['DEFECT', 'SAFETY', 'LOST_ITEM', 'THANKS', 'OTHER'];\nconst rules = [];\nif (!CATS.includes(ai.category)) { ai.category = 'OTHER'; rules.push('category→OTHER (невалідна відповідь ШІ)'); }\nif (ai.urgency !== 'high') ai.urgency = 'normal';\nconst text = [p.text, p.photo && p.photo.caption, ai.transcript].filter(Boolean).join(' ');\nconst DANGER = /(п['’ʼ]?ян|нетвер|алкогол|дтп|авар|бійк|б['’ʼ]?ють|погрож|ніж|зброя|пістолет|збив|наїхав|червон)/i;\nconst FIRE = /(дим|горить|запах гар|гарь|іскр|пожеж|гальма не|не гальмує|відмов\\w* гальм)/i;\nif (ai.category === 'SAFETY' && DANGER.test(text) && ai.urgency !== 'high') { ai.urgency = 'high'; rules.push('urgency→high (небезпека)'); }\nif (ai.category === 'DEFECT' && FIRE.test(text) && ai.urgency !== 'high') { ai.urgency = 'high'; rules.push('urgency→high (дим/гальма)'); }\nai.summary = String(ai.summary || p.text || ai.transcript || 'звернення пасажира').slice(0, 200);\nif (ai.category === 'LOST_ITEM' && !ai.item_description) ai.item_description = ai.summary;\nai.rules = rules; if (aiError) ai.ai_error = aiError;\nreturn [{ json: { chat_id: p.chat_id, message_type: p.kind, text: p.text || (p.photo && p.photo.caption) || ai.transcript || null,\n  file_id: (p.voice && p.voice.file_id) || (p.photo && p.photo.file_id) || null, ai } }];"
+      },
+      "id": "2ab43b93-56d5-5d60-9506-857ff0e94d08",
+      "name": "Розбір і правила",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2880,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT m4_save_report($1::jsonb) AS r",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify($json) }}"
+        }
+      },
+      "id": "6947a2fb-4cb5-514b-8595-d0c1ddfc8f23",
+      "name": "Зберегти звернення",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        3100,
+        -100
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// msg(chat_id, text, buttons?) → item для вузла «Telegram: надіслати»\n// buttons: [[{text, data}|{text, url}], ...]\nfunction msg(chat_id, text, buttons) {\n  const body = { chat_id, text, disable_web_page_preview: true };\n  if (buttons && buttons.length) body.reply_markup = { inline_keyboard: buttons.map(row => row.map(b =>\n      b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data })) };\n  return { json: { method: 'sendMessage', body } };\n}\nfunction call(method, body) { return { json: { method, body } }; }\nconst toArr = (x) => Array.isArray(x) ? x : (x == null ? [] : [x]);\n\n// target: 'passenger' — бот пасажирів, 'staff' — бот персоналу\nconst P = (m) => { m.json.target = 'passenger'; return m; };\nconst S = (m) => { m.json.target = 'staff'; return m; };\n\nconst r = $input.first().json.r; const chat = $('Тип').first().json.chat_id;\nconst out = [];\nif (!r.ok) return [P(msg(chat, 'Спершу відскануйте QR-код у салоні автобуса.'))];\nconst bus = `№${r.board_no}${r.route_number ? ' (маршрут ' + r.route_number + ')' : ''}`;\nswitch (r.category) {\n  case 'DEFECT':\n    // контракт /webhook/m3/defect: {vehicle_id, source, text, photo_url, reporter_chat_id} + розширення М4\n    out.push({ json: { target: 'm3', body: {\n      vehicle_id: r.vehicle_id, source: 'passenger', text: r.text, photo_url: null, reporter_chat_id: null,\n      event_id: `m4-report-${r.report_id}`, passenger_report_id: r.report_id, summary: r.summary, node: r.node || null,\n      urgency: r.urgency, photo_file_id: r.message_type === 'photo' ? r.file_id : null } } });\n    if (r.urgency === 'high') for (const c of toArr(r.dispatcher_chats))\n      out.push(S(msg(c, `🔥 Пасажир автобуса ${bus} повідомляє: ${r.summary}. Заявку передано в ремзону.`)));\n    break;\n  case 'SAFETY':\n    if (r.urgency === 'high') for (const c of toArr(r.manager_chats))\n      out.push(S(msg(c, `🚨 Скарга на безпеку (терміново)\\nАвтобус ${bus}, водій ${r.driver_name || 'невідомо'}\\n«${r.summary}»\\nЗвернення #${r.report_id}`)));\n    out.push(P(msg(chat, r.urgency === 'high'\n      ? 'Дякуємо, що повідомили. Інформацію негайно передано керівництву. Якщо є загроза життю — телефонуйте 102.'\n      : 'Дякуємо, що повідомили. Звернення передано керівництву і буде розглянуто.')));\n    break;\n  case 'LOST_ITEM': {\n    const btn = [[{ text: '✅ Знайшов', data: `m4:lf:${r.lost_item_id}:1` }, { text: '❌ Не знайшов', data: `m4:lf:${r.lost_item_id}:0` }]];\n    const t = `🧳 Пасажир шукає річ у вашому автобусі №${r.board_no}:\\n«${r.item_description}»\\nПеревірте, будь ласка, салон на найближчій кінцевій.`;\n    if (r.driver_chat_id) {\n      out.push(S(msg(r.driver_chat_id, t, btn)));\n      out.push(P(msg(chat, `Передали водію автобуса ${bus}. Щойно він перевірить салон — напишемо вам тут.`)));\n    } else {\n      for (const c of toArr(r.dispatcher_chats)) out.push(S(msg(c, t.replace('у вашому автобусі', 'в автобусі') + '\\n(водій без Telegram — зателефонуйте йому)', btn)));\n      out.push(P(msg(chat, `Передали диспетчеру — він зв'яжеться з водієм автобуса ${bus}. Відповідь напишемо тут.`)));\n    }\n    break; }\n  case 'THANKS':\n    if (r.driver_chat_id) out.push(S(msg(r.driver_chat_id, `🙏 Пасажир дякує вам: «${r.summary}»`)));\n    out.push(P(msg(chat, 'Дякуємо за теплі слова! Передамо водію 🙂')));\n    break;\n  default:\n    out.push(P(msg(chat, `Дякуємо, звернення #${r.report_id} зареєстровано.`)));\n}\nreturn out;"
+      },
+      "id": "d87ab7cd-8634-5011-9ee1-a1878a6b8183",
+      "name": "Дії за категорією",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3320,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "2d88ac3c-4c59-5250-b6bb-e1b519fe38c0",
+                    "leftValue": "={{ $json.target }}",
+                    "rightValue": "passenger",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "passenger"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "352b7f33-9028-5d9a-9ab5-f7e56d12f209",
+                    "leftValue": "={{ $json.target }}",
+                    "rightValue": "staff",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "staff"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "3c2e8ca2-1a3c-5b70-b9fa-0ddb73cddae5",
+                    "leftValue": "={{ $json.target }}",
+                    "rightValue": "m3",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "m3"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4185070b-dd89-5ca1-a6f8-ee837ed34d17",
+      "name": "Куди",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        3540,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lbpTgSendPass000"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "047d044f-ba12-52f1-a30d-5c700d3feb78",
+      "name": "Telegram: пасажиру",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        3800,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lbpTgSendStaff00"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "8f028b8d-ee14-5ad0-aa08-16607aab5a09",
+      "name": "Telegram: персоналу",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        3800,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/m3/defect",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "6932ba8b-5fe1-58e3-afb6-ed545fa9324a",
+      "name": "М3: заявка (POST /webhook/m3/defect)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3800,
+        100
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT m4_link_ticket($1::jsonb) AS r",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify({ report_id: $('Зберегти звернення').first().json.r.report_id, ticket_id: $json.ticket_id || ($json.ticket && $json.ticket.id) || null }) }}"
+        }
+      },
+      "id": "ebf699aa-a781-5205-85cd-18c19cae70a5",
+      "name": "Привʼязати заявку",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        4020,
+        100
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// msg(chat_id, text, buttons?) → item для вузла «Telegram: надіслати»\n// buttons: [[{text, data}|{text, url}], ...]\nfunction msg(chat_id, text, buttons) {\n  const body = { chat_id, text, disable_web_page_preview: true };\n  if (buttons && buttons.length) body.reply_markup = { inline_keyboard: buttons.map(row => row.map(b =>\n      b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data })) };\n  return { json: { method: 'sendMessage', body } };\n}\nfunction call(method, body) { return { json: { method, body } }; }\nconst toArr = (x) => Array.isArray(x) ? x : (x == null ? [] : [x]);\n\n// target: 'passenger' — бот пасажирів, 'staff' — бот персоналу\nconst P = (m) => { m.json.target = 'passenger'; return m; };\nconst S = (m) => { m.json.target = 'staff'; return m; };\n\nconst tk = $('М3: заявка (POST /webhook/m3/defect)').first().json || {};\nconst id = tk.ticket_id || (tk.ticket && tk.ticket.id);\nconst chat = $('Тип').first().json.chat_id;\nreturn [P(msg(chat, 'Дякуємо! Передали в ремонтну службу' + (id ? `, заявка №${id}` : '') + '. Автобус перевірять.'))];"
+      },
+      "id": "3ce308fc-8c90-53f9-89d3-b1667b99aa1f",
+      "name": "Відповідь про несправність",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4240,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lbpTgSendPass000"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "4e3573e7-27d8-50b7-8b4d-5dd802bced3b",
+      "name": "Telegram: пасажиру (несправність)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        4460,
+        100
+      ]
+    }
+  ],
+  "connections": {
+    "Telegram (бот пасажирів)": {
+      "main": [
+        [
+          {
+            "node": "Нормалізація",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Нормалізація": {
+      "main": [
+        [
+          {
+            "node": "Тип",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Тип": {
+      "main": [
+        [
+          {
+            "node": "Дія",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Дія": {
+      "main": [
+        [
+          {
+            "node": "Відкрити сесію",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Запамʼятати вибір",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Сесія і ліміт",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Довідка",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Відкрити сесію": {
+      "main": [
+        [
+          {
+            "node": "Вітання",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Вітання": {
+      "main": [
+        [
+          {
+            "node": "Telegram: пасажиру",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Запамʼятати вибір": {
+      "main": [
+        [
+          {
+            "node": "Що написати",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Що написати": {
+      "main": [
+        [
+          {
+            "node": "Telegram: пасажиру",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Сесія і ліміт": {
+      "main": [
+        [
+          {
+            "node": "Можна?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Можна?": {
+      "main": [
+        [
+          {
+            "node": "Промпт",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Відмова",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Відмова": {
+      "main": [
+        [
+          {
+            "node": "Telegram: пасажиру",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Довідка": {
+      "main": [
+        [
+          {
+            "node": "Telegram: пасажиру",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Промпт": {
+      "main": [
+        [
+          {
+            "node": "Є файл?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Є файл?": {
+      "main": [
+        [
+          {
+            "node": "Telegram: завантажити файл",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gemini: запит",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram: завантажити файл": {
+      "main": [
+        [
+          {
+            "node": "Файл → base64",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Файл → base64": {
+      "main": [
+        [
+          {
+            "node": "Gemini: запит",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini: запит": {
+      "main": [
+        [
+          {
+            "node": "Gemini: класифікація",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini: класифікація": {
+      "main": [
+        [
+          {
+            "node": "Розбір і правила",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Розбір і правила": {
+      "main": [
+        [
+          {
+            "node": "Зберегти звернення",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Зберегти звернення": {
+      "main": [
+        [
+          {
+            "node": "Дії за категорією",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Дії за категорією": {
+      "main": [
+        [
+          {
+            "node": "Куди",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Куди": {
+      "main": [
+        [
+          {
+            "node": "Telegram: пасажиру",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram: персоналу",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "М3: заявка (POST /webhook/m3/defect)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "М3: заявка (POST /webhook/m3/defect)": {
+      "main": [
+        [
+          {
+            "node": "Привʼязати заявку",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Привʼязати заявку": {
+      "main": [
+        [
+          {
+            "node": "Відповідь про несправність",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Відповідь про несправність": {
+      "main": [
+        [
+          {
+            "node": "Telegram: пасажиру (несправність)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "timezone": "Europe/Kyiv"
+  },
+  "pinData": {},
+  "versionId": "ac03821c-64d4-5473-b09d-2e25cfcd4c97",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

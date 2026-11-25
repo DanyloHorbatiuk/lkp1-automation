@@ -1,0 +1,341 @@
+{
+  "id": "lbpRouterM4Entry",
+  "name": "M4 · Вхід (бот персоналу)",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "91c3272a-9b95-5967-bfaf-084b02be1a5f",
+      "name": "Виклик з іншого workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// m4:lf:<lost_item_id>:<1|0> — водій відповідає «Знайшов / Не знайшов»\nconst p = $input.first().json;\nconst parts = (p.callback && p.callback.data || '').split(':');\nreturn [{ json: { ...p, is_lost: parts[1] === 'lf', lost_item_id: Number(parts[2]), found: parts[3] === '1' } }];"
+      },
+      "id": "94243ca8-379b-540d-bbc8-97d3994b802e",
+      "name": "Кнопка",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "70806227-37e2-5b02-97b2-a23c7268d681",
+              "leftValue": "={{ $json.kind === \"callback\" && $json.is_lost }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0b16f4bc-4188-55a7-92fe-ddbe27a8df8e",
+      "name": "Забута річ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT m4_lost_answer($1::jsonb) AS r",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify({ lost_item_id: $json.lost_item_id, found: $json.found, chat_id: $json.chat_id }) }}"
+        }
+      },
+      "id": "fbb7fec5-b7a8-5a9b-8268-f8712ff5aa26",
+      "name": "Відповідь водія",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        660,
+        -100
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// msg(chat_id, text, buttons?) → item для вузла «Telegram: надіслати»\n// buttons: [[{text, data}|{text, url}], ...]\nfunction msg(chat_id, text, buttons) {\n  const body = { chat_id, text, disable_web_page_preview: true };\n  if (buttons && buttons.length) body.reply_markup = { inline_keyboard: buttons.map(row => row.map(b =>\n      b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data })) };\n  return { json: { method: 'sendMessage', body } };\n}\nfunction call(method, body) { return { json: { method, body } }; }\nconst toArr = (x) => Array.isArray(x) ? x : (x == null ? [] : [x]);\n\n// target: 'passenger' — бот пасажирів, 'staff' — бот персоналу\nconst P = (m) => { m.json.target = 'passenger'; return m; };\nconst S = (m) => { m.json.target = 'staff'; return m; };\n\nconst r = $input.first().json.r; const p = $('Кнопка').first().json;\nconst out = [S(call('answerCallbackQuery', { callback_query_id: p.callback.id, text: r.message, show_alert: !r.ok }))];\nif (!r.ok) return out;\nout.push(S(call('editMessageText', { chat_id: p.chat_id, message_id: p.callback.message_id,\n  text: (p.callback.message_text || '') + '\\n\\n' + (r.found ? '✅ Знайдено' : '❌ Не знайдено') })));\nif (r.passenger_chat_id) out.push(P(msg(r.passenger_chat_id, r.found\n  ? `Гарна новина! Водій автобуса №${r.board_no} знайшов «${r.description}». Річ передадуть: ${r.office}. Назвіть номер звернення: #${r.report_id}.`\n  : `На жаль, водій автобуса №${r.board_no} не знайшов «${r.description}». Якщо річ знайдуть під час прибирання — напишемо вам тут.`)));\nreturn out;"
+      },
+      "id": "80cb27fd-52ba-509d-ab4b-a29ac3861e59",
+      "name": "Повідомлення",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "4afc8bb7-d577-5f22-a0f8-aa247d9a114a",
+                    "leftValue": "={{ $json.target }}",
+                    "rightValue": "passenger",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "passenger"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "9e45f914-4675-57aa-845d-310eae579bfb",
+                    "leftValue": "={{ $json.target }}",
+                    "rightValue": "staff",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "staff"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a8aa6558-f9e0-5422-9ab3-e1109d9afe06",
+      "name": "Куди",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1100,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lbpTgSendPass000"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "7434f2ff-ee0b-565b-976b-97fb17396cf6",
+      "name": "Telegram: пасажиру",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1340,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lbpTgSendStaff00"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "0d044578-c024-54b1-846c-05767cdcc139",
+      "name": "Telegram: персоналу",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1340,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// msg(chat_id, text, buttons?) → item для вузла «Telegram: надіслати»\n// buttons: [[{text, data}|{text, url}], ...]\nfunction msg(chat_id, text, buttons) {\n  const body = { chat_id, text, disable_web_page_preview: true };\n  if (buttons && buttons.length) body.reply_markup = { inline_keyboard: buttons.map(row => row.map(b =>\n      b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data })) };\n  return { json: { method: 'sendMessage', body } };\n}\nfunction call(method, body) { return { json: { method, body } }; }\nconst toArr = (x) => Array.isArray(x) ? x : (x == null ? [] : [x]);\n\n// target: 'passenger' — бот пасажирів, 'staff' — бот персоналу\nconst P = (m) => { m.json.target = 'passenger'; return m; };\nconst S = (m) => { m.json.target = 'staff'; return m; };\n\nconst p = $input.first().json;\nif (p.kind === 'callback') return [S(call('answerCallbackQuery', { callback_query_id: p.callback.id, text: 'Невідома кнопка М4' }))];\nreturn [S(msg(p.chat_id, 'М4: у боті персоналу модуль пасажирів відповідає лише на кнопки «Знайшов / Не знайшов».'))];"
+      },
+      "id": "d6432c8e-c2ba-542b-9dcb-514b103ca764",
+      "name": "Інше",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        150
+      ]
+    }
+  ],
+  "connections": {
+    "Виклик з іншого workflow": {
+      "main": [
+        [
+          {
+            "node": "Кнопка",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Кнопка": {
+      "main": [
+        [
+          {
+            "node": "Забута річ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Забута річ?": {
+      "main": [
+        [
+          {
+            "node": "Відповідь водія",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Інше",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Відповідь водія": {
+      "main": [
+        [
+          {
+            "node": "Повідомлення",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Повідомлення": {
+      "main": [
+        [
+          {
+            "node": "Куди",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Куди": {
+      "main": [
+        [
+          {
+            "node": "Telegram: пасажиру",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram: персоналу",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Інше": {
+      "main": [
+        [
+          {
+            "node": "Telegram: персоналу",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "timezone": "Europe/Kyiv"
+  },
+  "pinData": {},
+  "versionId": "a0f89ba0-8ca9-5fdc-8184-f4fb729f9033",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

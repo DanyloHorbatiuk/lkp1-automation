@@ -1,0 +1,52 @@
+{
+  "type": "object",
+  "properties": {
+    "is_readable": {
+      "type": "boolean",
+      "description": "Чи читається чек АЗС."
+    },
+    "liters": {
+      "type": "number",
+      "nullable": true,
+      "description": "Кількість літрів пального."
+    },
+    "price_per_liter": {
+      "type": "number",
+      "nullable": true,
+      "description": "Ціна за літр у грн."
+    },
+    "total_uah": {
+      "type": "number",
+      "nullable": true,
+      "description": "Загальна сума за пальне у грн."
+    },
+    "station": {
+      "type": "string",
+      "nullable": true,
+      "description": "Назва АЗС."
+    },
+    "receipt_date": {
+      "type": "string",
+      "nullable": true,
+      "description": "Дата й час чека у форматі ISO 8601."
+    },
+    "confidence": {
+      "type": "number",
+      "description": "Впевненість розпізнавання від 0.0 до 1.0."
+    },
+    "notes": {
+      "type": "string",
+      "description": "Короткий коментар українською."
+    }
+  },
+  "required": [
+    "is_readable",
+    "liters",
+    "price_per_liter",
+    "total_uah",
+    "station",
+    "receipt_date",
+    "confidence",
+    "notes"
+  ]
+}

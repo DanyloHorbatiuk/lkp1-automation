@@ -1,0 +1,30 @@
+[
+  {
+    "file": "receipt1.png",
+    "latency_sec": 4.9,
+    "result": {
+      "is_readable": true,
+      "liters": 37.15,
+      "price_per_liter": 57.0,
+      "total_uah": 2117.55,
+      "station": "Флеш",
+      "receipt_date": "2022-05-04T17:16:54",
+      "confidence": 0.98,
+      "notes": ""
+    }
+  },
+  {
+    "file": "receipt2.png",
+    "latency_sec": 4.98,
+    "result": {
+      "is_readable": true,
+      "liters": 7.41,
+      "price_per_liter": 26.99,
+      "total_uah": 200.0,
+      "station": "БРСМ-Нафта",
+      "receipt_date": "2021-09-21T19:48:20",
+      "confidence": 0.98,
+      "notes": ""
+    }
+  }
+]

@@ -1,0 +1,196 @@
+{
+  "id": "lbpM2SimPos00000",
+  "name": "M2 · Симулятор (прийом позицій)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "m2/sim-position",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "5d04efbc-38df-579b-b5bf-6924719e11d6",
+      "name": "Позиція від симулятора (POST /webhook/m2/sim-position)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "77895288-350b-5e92-83b9-b56499e87d9f"
+    },
+    {
+      "parameters": {
+        "jsCode": "// {board_number, lat, lon, ts?} → те саме, що трансляція з Telegram, але з номером борту\nreturn $input.all().map(i => ({ json: { ...(i.json.body || {}), update_type: 'simulator' } }));"
+      },
+      "id": "896d13cf-c892-593b-9c3c-e0002f20224c",
+      "name": "Тіло",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lbpM2Tracking000"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "9c11dbad-9b0d-5682-b5f9-02a21a2350e8",
+      "name": "M2 · Трекінг",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true }) }}",
+        "options": {}
+      },
+      "id": "21b3082d-dc13-5052-be1d-2516741d26c9",
+      "name": "OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        0
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "m2/sim-fleet",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "b1fd927d-e90f-5cca-8ac7-dfffd63cd47f",
+      "name": "Список автобусів на лінії (GET /webhook/m2/sim-fleet)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        250
+      ],
+      "webhookId": "8f156598-ab34-586f-b4d1-c0143fdfdcb7"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT json_build_object(\n  'fleet', (SELECT coalesce(json_agg(json_build_object('board_no', c.board_no, 'route_number', c.route_number,\n             'status', v.status)), '[]'::json) FROM v_current_assignment c JOIN vehicles v ON v.id = c.vehicle_id),\n  'routes', m2_routes_geo()) AS fleet",
+        "options": {}
+      },
+      "id": "92a8262f-3cb2-5154-8aa8-8addfeec58b2",
+      "name": "Автобуси і маршрути",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        240,
+        250
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.fleet) }}",
+        "options": {}
+      },
+      "id": "7cb95613-d1dc-58b0-a0c6-14fbf7a324a0",
+      "name": "Список",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        250
+      ]
+    }
+  ],
+  "connections": {
+    "Позиція від симулятора (POST /webhook/m2/sim-position)": {
+      "main": [
+        [
+          {
+            "node": "Тіло",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Тіло": {
+      "main": [
+        [
+          {
+            "node": "M2 · Трекінг",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Список автобусів на лінії (GET /webhook/m2/sim-fleet)": {
+      "main": [
+        [
+          {
+            "node": "Автобуси і маршрути",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Автобуси і маршрути": {
+      "main": [
+        [
+          {
+            "node": "Список",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "timezone": "Europe/Kyiv"
+  },
+  "pinData": {},
+  "versionId": "7989db1f-e86d-5656-9e28-0950a2a7a4e8",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

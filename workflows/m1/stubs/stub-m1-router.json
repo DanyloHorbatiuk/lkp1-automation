@@ -1,0 +1,72 @@
+{
+  "name": "00 · Тестовий роутер M1 (stub)",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": ["message", "callback_query"],
+        "additionalFields": {}
+      },
+      "id": "m1-stub-tg-trigger",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.1,
+      "position": [0, 0],
+      "webhookId": "m1-test-router-tg",
+      "credentials": {
+        "telegramApi": {
+          "id": "lbpCredTgStaff00",
+          "name": "LBP Telegram (бот персоналу)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(i => {\n  const u = i.json;\n  if (u.callback_query) {\n    const cb = u.callback_query;\n    const msg = cb.message || {};\n    return {\n      json: {\n        chat_id: msg.chat?.id ?? cb.from?.id,\n        kind: 'callback',\n        callback: {\n          id: cb.id,\n          data: cb.data || '',\n          message_id: msg.message_id,\n          message_text: msg.text || msg.caption || ''\n        }\n      }\n    };\n  }\n  const m = u.message || {};\n  const chat_id = m.chat?.id;\n  const text = (m.text || '').trim();\n  const caption = (m.caption || '').trim();\n  if (Array.isArray(m.photo) && m.photo.length > 0) {\n    const best = m.photo[m.photo.length - 1];\n    return {\n      json: {\n        chat_id,\n        kind: 'photo',\n        photo_file_id: best.file_id,\n        caption,\n        text: caption\n      }\n    };\n  }\n  if (text.startsWith('/')) {\n    const parts = text.split(/\\s+/);\n    const command = parts[0].split('@')[0].toLowerCase();\n    const command_args = parts.slice(1).join(' ');\n    return { json: { chat_id, kind: 'command', command, command_args, text } };\n  }\n  return { json: { chat_id, kind: 'text', text } };\n});"
+      },
+      "id": "m1-stub-normalize",
+      "name": "Нормалізувати подію",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [240, 0]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lbpRouterM1Entry"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "m1-stub-call-m1",
+      "name": "Викликати M1 · Вхід",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [480, 0]
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [[{ "node": "Нормалізувати подію", "type": "main", "index": 0 }]]
+    },
+    "Нормалізувати подію": {
+      "main": [[{ "node": "Викликати M1 · Вхід", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "timezone": "Europe/Kyiv"
+  }
+}

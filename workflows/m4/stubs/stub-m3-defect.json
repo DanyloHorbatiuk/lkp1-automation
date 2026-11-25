@@ -1,0 +1,97 @@
+{
+  "id": "lbpM4StubM3Def00",
+  "name": "M4 · ЗАГЛУШКА М3 defect (видалити при інтеграції)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "m3/defect",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "2366d52d-d03f-5634-a2cd-e6c6a9de8888",
+      "name": "POST /webhook/m3/defect",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "7c7720aa-91a7-5bbb-bb5d-febcf576cd29"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO tickets (vehicle_id, source, reporter_id, text, photo_url, node, severity, status)\nSELECT ($1::jsonb->>'vehicle_id')::int, coalesce(nullif($1::jsonb->>'source',''), 'passenger'),\n       (SELECT id FROM staff WHERE tg_chat_id = nullif($1::jsonb->>'reporter_chat_id','')::bigint),\n       coalesce($1::jsonb->>'text', 'несправність'), $1::jsonb->>'photo_url', $1::jsonb->>'node', 'PLAN_TONIGHT', 'new'\nRETURNING id AS ticket_id",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify($json.body || {}) }}"
+        }
+      },
+      "id": "78701607-0fd3-514c-857d-421c01336186",
+      "name": "Як М3: створити заявку",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        240,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, ticket_id: $json.ticket_id, stub: true }) }}",
+        "options": {}
+      },
+      "id": "7110f5a0-9659-5da4-847a-6911e139c995",
+      "name": "Відповідь",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "POST /webhook/m3/defect": {
+      "main": [
+        [
+          {
+            "node": "Як М3: створити заявку",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Як М3: створити заявку": {
+      "main": [
+        [
+          {
+            "node": "Відповідь",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "timezone": "Europe/Kyiv"
+  },
+  "pinData": {},
+  "versionId": "f4395154-1958-537a-96e3-7f213f47d8e0",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

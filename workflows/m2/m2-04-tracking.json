@@ -1,0 +1,211 @@
+{
+  "id": "lbpM2Tracking000",
+  "name": "M2 · Трекінг",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "32dc6b66-9932-5ea2-b6bb-debab9797345",
+      "name": "Виклик з іншого workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Вхід: payload маршрутизатора (location) АБО {board_no, lat, lon, ts} від симулятора\nreturn $input.all().map(i => {\n  const p = i.json;\n  const loc = p.location || p;\n  return { json: {\n    chat_id: (p.board_no || p.board_no) ? null : p.chat_id,\n    board_no: p.board_no || p.board_no || null,\n    lat: loc.lat, lon: loc.lon, ts: loc.ts || new Date().toISOString(),\n    heading: loc.heading ?? null, accuracy: loc.accuracy ?? null,\n    source: (p.board_no || p.board_no) ? 'simulator' : 'telegram',\n    is_first_message: p.update_type === 'message',\n  } };\n});"
+      },
+      "id": "be57c6f0-9b4a-554c-80b3-d84f0b5cda41",
+      "name": "Позиція",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT m2_ingest_position($1::jsonb) AS r",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify($json) }}"
+        }
+      },
+      "id": "5c9c8908-fe28-545b-9b95-68f323cc74b7",
+      "name": "Записати позицію",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lbpM2Trips000000"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "e7d5b8c3-85c8-5913-b131-92752ec89494",
+      "name": "M2 · Рейси",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        960,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().filter(i => i.json.r.ok).map(i => ({ json: { position_id: i.json.r.position_id } }));"
+      },
+      "id": "550f0433-a205-555e-84d2-573d79589404",
+      "name": "Для рейсів",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// msg(chat_id, text, buttons?) → item для вузла «Telegram: надіслати»\n// buttons: [[{text, data}|{text, url}], ...]\nfunction msg(chat_id, text, buttons) {\n  const body = { chat_id, text, disable_web_page_preview: true };\n  if (buttons && buttons.length) body.reply_markup = { inline_keyboard: buttons.map(row => row.map(b =>\n      b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data })) };\n  return { json: { method: 'sendMessage', body } };\n}\nfunction call(method, body) { return { json: { method, body } }; }\nconst toArr = (x) => Array.isArray(x) ? x : (x == null ? [] : [x]);\n\nconst out = [];\n$input.all().forEach((i, k) => {\n  const r = i.json.r; const src = $('Позиція').all()[k].json;\n  if (!r.ok) {\n    // відповідаємо лише на перше повідомлення трансляції, не на кожне оновлення\n    if (src.is_first_message && src.chat_id) out.push(msg(src.chat_id,\n      r.reason === 'not_a_driver' ? 'Трансляцію геолокації приймаємо лише від водіїв.' : 'На сьогодні у вас немає наряду — позицію не записано.'));\n    return;\n  }\n  if (r.went_on_line && r.driver_chat_id) out.push(msg(r.driver_chat_id,\n    `🟢 Автобус №${r.board_no} на лінії. Рейси зараховуються автоматично на кінцевих.`));\n  if (r.alert === 'not_admitted_moving') for (const c of toArr(r.dispatcher_chats)) out.push(msg(c,\n    `⚠️ Автобус №${r.board_no} рухається маршрутом, але не допущений (статус ${r.vehicle_status}).`));\n  if (r.replacement_arrived) for (const c of toArr(r.dispatcher_chats)) out.push(msg(c,\n    `✅ Резервний №${r.board_no} прибув у точку заміни: ${r.minutes_from_signal} хв від сигналу ремзони.`));\n});\nreturn out;"
+      },
+      "id": "ecf6591b-02d0-5294-af08-c1a7a948eb52",
+      "name": "Повідомлення",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lbpTgSendStaff00"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "63126a63-bffd-500d-a9eb-44b7e039a9b3",
+      "name": "Telegram: надіслати",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        960,
+        120
+      ]
+    }
+  ],
+  "connections": {
+    "Виклик з іншого workflow": {
+      "main": [
+        [
+          {
+            "node": "Позиція",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Позиція": {
+      "main": [
+        [
+          {
+            "node": "Записати позицію",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Записати позицію": {
+      "main": [
+        [
+          {
+            "node": "Для рейсів",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Повідомлення",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Для рейсів": {
+      "main": [
+        [
+          {
+            "node": "M2 · Рейси",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Повідомлення": {
+      "main": [
+        [
+          {
+            "node": "Telegram: надіслати",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "timezone": "Europe/Kyiv"
+  },
+  "pinData": {},
+  "versionId": "4fa296f7-c74f-548e-825d-7baa3cdd5c5f",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

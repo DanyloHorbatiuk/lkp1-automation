@@ -1,0 +1,277 @@
+{
+  "id": "lbpRouterM1Entry",
+  "name": "M1 · Вхід",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "m1-entry-trigger",
+      "name": "Виклик з іншого workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n  s.id AS staff_id,\n  s.full_name,\n  s.role,\n  b.module AS state_module,\n  b.step AS state_step,\n  COALESCE(b.context, '{}'::jsonb) AS state_context\nFROM (SELECT ($1::jsonb->>'chat_id')::bigint AS chat_id) q\nLEFT JOIN staff s ON s.tg_chat_id = q.chat_id AND s.active = true\nLEFT JOIN bot_state b ON b.chat_id = q.chat_id;",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify($json) }}"
+        }
+      },
+      "id": "m1-entry-db-user",
+      "name": "Перевірити водія і стан",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [240, 0],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map((item, k) => {\n  const u = item.json;\n  const p = $('Виклик з іншого workflow').all()[k].json;\n  const cb = p.kind === 'callback' ? (p.callback?.data || '') : '';\n  const cmd = p.kind === 'command' ? (p.command || '') : '';\n  const step = u.state_module === 'm1' ? (u.state_step || '') : '';\n\n  let route = 'menu';\n  const is_cancel = cmd === '/cancel' || cb === 'm1:cancel';\n\n  if (!u.staff_id) {\n    route = 'unauthorized';\n  } else if (cmd === '/start' || is_cancel || cb === 'm1:menu') {\n    route = 'menu';\n  } else if (\n    cb === 'm1:shift:start' ||\n    cb.startsWith('m1:chk:') ||\n    cb === 'm1:odo:manual' ||\n    ['checklist', 'awaiting_dash_photo', 'awaiting_odo_manual'].includes(step)\n  ) {\n    route = 'start_shift';\n  } else if (\n    cb === 'm1:fuel:start' ||\n    cb.startsWith('m1:fuel:') ||\n    ['awaiting_fuel_photo', 'awaiting_fuel_manual'].includes(step)\n  ) {\n    route = 'fuel';\n  } else if (\n    cb === 'm1:shift:close' ||\n    cb.startsWith('m1:close:') ||\n    ['awaiting_close_photo', 'awaiting_close_manual'].includes(step)\n  ) {\n    route = 'close_shift';\n  }\n\n  return { json: { ...p, user: u, m1_route: route, is_cancel } };\n});"
+      },
+      "id": "m1-entry-route-code",
+      "name": "Визначити маршрут М1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 0]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+                "conditions": [
+                  { "id": "r-ss", "leftValue": "={{ $json.m1_route }}", "rightValue": "start_shift", "operator": { "type": "string", "operation": "equals" } }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "start_shift"
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+                "conditions": [
+                  { "id": "r-fuel", "leftValue": "={{ $json.m1_route }}", "rightValue": "fuel", "operator": { "type": "string", "operation": "equals" } }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "fuel"
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+                "conditions": [
+                  { "id": "r-cs", "leftValue": "={{ $json.m1_route }}", "rightValue": "close_shift", "operator": { "type": "string", "operation": "equals" } }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "close_shift"
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+                "conditions": [
+                  { "id": "r-unauth", "leftValue": "={{ $json.m1_route }}", "rightValue": "unauthorized", "operator": { "type": "string", "operation": "equals" } }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "unauthorized"
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+                "conditions": [
+                  { "id": "r-menu", "leftValue": "={{ $json.m1_route }}", "rightValue": "menu", "operator": { "type": "string", "operation": "equals" } }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "menu"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "m1-entry-switch",
+      "name": "Маршрут М1",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [720, 0]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lbpM1StartShift0"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "m1-entry-exec-ss",
+      "name": "M1 · Почати зміну",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [980, -320]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lbpM1Fuel0000000"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "m1-entry-exec-fuel",
+      "name": "M1 · Заправка",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [980, -160]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lbpM1CloseShift"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "m1-entry-exec-cs",
+      "name": "M1 · Закрити зміну",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [980, 0]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM bot_state WHERE chat_id = ($1::jsonb->>'chat_id')::bigint;",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify($json) }}"
+        }
+      },
+      "id": "m1-entry-clear-state",
+      "name": "Очистити стан",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [980, 260],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "function msg(chat_id, text, buttons) {\n  const body = { chat_id, text, disable_web_page_preview: true };\n  if (buttons && buttons.length) {\n    body.reply_markup = {\n      inline_keyboard: buttons.map(row => row.map(b =>\n        b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data }\n      ))\n    };\n  }\n  return { json: { method: 'sendMessage', body } };\n}\nfunction call(method, body) { return { json: { method, body } }; }\n\nconst out = [];\nfor (const item of $('Визначити маршрут М1').all()) {\n  const p = item.json;\n  if (['start_shift', 'fuel', 'close_shift'].includes(p.m1_route)) continue;\n  const u = p.user || {};\n\n  if (p.kind === 'callback' && p.callback?.id) {\n    out.push(call('answerCallbackQuery', { callback_query_id: p.callback.id }));\n  }\n\n  if (p.m1_route === 'unauthorized') {\n    out.push(msg(p.chat_id, '⛔ Ваш Telegram не прив\\'язано до працівника ЛК «АТП №1». Зверніться до диспетчера.'));\n    continue;\n  }\n\n  const menu = [\n    [\n      { text: '🚌 Почати зміну', data: 'm1:shift:start' },\n      { text: '⛽ Заправка', data: 'm1:fuel:start' }\n    ],\n    [\n      { text: '🏁 Закрити зміну', data: 'm1:shift:close' },\n      { text: '📋 Мій наряд', data: 'm1:shift:start' }\n    ]\n  ];\n\n  const prefix = p.is_cancel ? 'Дію скасовано.\\n\\n' : '';\n  out.push(msg(p.chat_id, `${prefix}👋 Вітаю, ${u.full_name} (${u.role})!\\nОберіть дію модуля М1:`, menu));\n}\nreturn out;"
+      },
+      "id": "m1-entry-menu",
+      "name": "Відповідь меню",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1240, 180]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lbpTgSendStaff00"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "m1-entry-send",
+      "name": "Telegram: надіслати",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [1480, 180]
+    }
+  ],
+  "connections": {
+    "Виклик з іншого workflow": {
+      "main": [[{ "node": "Перевірити водія і стан", "type": "main", "index": 0 }]]
+    },
+    "Перевірити водія і стан": {
+      "main": [[{ "node": "Визначити маршрут М1", "type": "main", "index": 0 }]]
+    },
+    "Визначити маршрут М1": {
+      "main": [[{ "node": "Маршрут М1", "type": "main", "index": 0 }]]
+    },
+    "Маршрут М1": {
+      "main": [
+        [{ "node": "M1 · Почати зміну", "type": "main", "index": 0 }],
+        [{ "node": "M1 · Заправка", "type": "main", "index": 0 }],
+        [{ "node": "M1 · Закрити зміну", "type": "main", "index": 0 }],
+        [{ "node": "Відповідь меню", "type": "main", "index": 0 }],
+        [{ "node": "Очистити стан", "type": "main", "index": 0 }]
+      ]
+    },
+    "Очистити стан": {
+      "main": [[{ "node": "Відповідь меню", "type": "main", "index": 0 }]]
+    },
+    "Відповідь меню": {
+      "main": [[{ "node": "Telegram: надіслати", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "timezone": "Europe/Kyiv"
+  }
+}

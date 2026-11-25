@@ -1,0 +1,168 @@
+{
+  "id": "lbpM2Precheck000",
+  "name": "M2 · Контроль виходу",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "*/5 * * * *"
+            }
+          ]
+        }
+      },
+      "id": "18cb2924-cd0f-5ed2-a583-62f53d4ba527",
+      "name": "Кожні 5 хвилин",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT m2_close_stale('{}'::jsonb) AS r",
+        "options": {}
+      },
+      "id": "6bb6c293-bb1f-5998-82ce-b4cc8b5d15fc",
+      "name": "Закрити минулі наряди",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        240,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT r FROM m2_precheck('{}'::jsonb) r",
+        "options": {}
+      },
+      "id": "828c0857-42f9-5636-b193-f877ded71f41",
+      "name": "Перевірити виходи",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// msg(chat_id, text, buttons?) → item для вузла «Telegram: надіслати»\n// buttons: [[{text, data}|{text, url}], ...]\nfunction msg(chat_id, text, buttons) {\n  const body = { chat_id, text, disable_web_page_preview: true };\n  if (buttons && buttons.length) body.reply_markup = { inline_keyboard: buttons.map(row => row.map(b =>\n      b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data })) };\n  return { json: { method: 'sendMessage', body } };\n}\nfunction call(method, body) { return { json: { method, body } }; }\nconst toArr = (x) => Array.isArray(x) ? x : (x == null ? [] : [x]);\n\nconst out = [];\nfor (const i of $input.all()) {\n  const r = i.json.r;\n  if (!r || !r.assignment_id) continue;\n  const btns = [];\n  if (r.candidate_vehicle) btns.push([{ text: `Призначити автобус №${r.candidate_vehicle.board_no}` +\n      (r.candidate_vehicle.needs_inspection ? ' (потрібен огляд)' : ''), data: `m2:av:${r.assignment_id}:${r.candidate_vehicle.id}` }]);\n  if (r.candidate_driver) btns.push([{ text: `Призначити водія ${r.candidate_driver.full_name}`,\n      data: `m2:ad:${r.assignment_id}:${r.candidate_driver.id}` }]);\n  const head = r.stage === 2 ? '🔴 Вихід під загрозою (за ' : '🟠 Вихід під загрозою (за ';\n  const text = head + `${r.minutes_left} хв)\\nМаршрут ${r.route_number}, вихід ${r.departure_no}, ${r.planned_start}\\n` +\n    `Автобус №${r.board_no}, водій ${r.driver_name}\\n` + (r.issue_texts || []).map(t => '• ' + t).join('\\n') +\n    (btns.length ? '\\n\\nКандидат на заміну:' : '\\n\\nВільних кандидатів немає — потрібне рішення диспетчера.');\n  for (const c of toArr(r.dispatcher_chats)) out.push(msg(c, text, btns));\n  if ((r.issues || []).includes('driver_not_confirmed') && r.driver_chat_id) out.push(msg(r.driver_chat_id,\n    `⏰ Нагадування: вихід о ${r.planned_start} (маршрут ${r.route_number}, автобус №${r.board_no}). Підтвердіть наряд.`,\n    [[{ text: '✅ Підтверджую', data: `m2:c:${r.assignment_id}` }]]));\n}\nreturn out;"
+      },
+      "id": "965e0b67-dbb9-5348-8467-05f24c71f745",
+      "name": "Сповіщення",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lbpTgSendStaff00"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "d1d38501-6594-54ea-ba61-9051d20cf8a6",
+      "name": "Telegram: надіслати",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        960,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Кожні 5 хвилин": {
+      "main": [
+        [
+          {
+            "node": "Закрити минулі наряди",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Закрити минулі наряди": {
+      "main": [
+        [
+          {
+            "node": "Перевірити виходи",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Перевірити виходи": {
+      "main": [
+        [
+          {
+            "node": "Сповіщення",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Сповіщення": {
+      "main": [
+        [
+          {
+            "node": "Telegram: надіслати",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "timezone": "Europe/Kyiv"
+  },
+  "pinData": {},
+  "versionId": "9a21885d-28e5-58dd-ab57-0453abb953db",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}
