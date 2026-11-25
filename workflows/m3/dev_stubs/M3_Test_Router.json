@@ -1,0 +1,259 @@
+{
+  "name": "M3 · Test Router",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message",
+          "callback_query"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -176,
+        0
+      ],
+      "id": "607f75fd-a1a3-4809-89ce-8b9717f1ce11",
+      "name": "Telegram Trigger",
+      "webhookId": "7f6292e7-99f5-44bc-ade4-a0de64b40bab",
+      "credentials": {
+        "telegramApi": {
+          "id": "f79wudc0PDCPp5m5",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "5nh9xNkuGBW08KnW",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/5nh9xNkuGBW08KnW",
+          "cachedResultName": "M3 · Прескринінг"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        640,
+        80
+      ],
+      "id": "dc727894-bbc8-48ad-b0d7-ed0a3a3344dc",
+      "name": "Call 'M3 · Прескринінг'"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Route Update').first().json.chat_id }}",
+        "text": "={{\n`Заявку <b>#${$json.ticket_id ?? '—'}</b> створено\\n` +\n`🚌 Автобус: <b>№${$json.board_no ?? '—'}</b>\\n` +\n`🔧 Вузол: <b>${$json.node ?? '—'}</b>\\n` +\n`⚠️ Критичність: <b>${$json.severity ?? '—'}</b>` +\n($json.safety_override ? `\\n🛡 <i>Спрацювало страхувальне правило безпеки</i>` : '') +\n`\\n⏱ Орієнтовний час: <b>${$json.est_hours ?? '—'} год</b>\\n\\n` +\n`📝 <b>Розшифровка ШІ:</b>\\n${$json.ai_result?.transcript ?? '—'}\\n\\n` +\n`🔍 <b>Імовірні причини:</b>\\n${($json.ai_result?.probable_causes || []).map(c => '• ' + c).join('\\n') || '—'}\\n\\n` +\n`🔩 <b>Запчастини:</b> ${($json.ai_result?.suggested_parts || []).join(', ') || 'не потрібні'}\\n\\n` +\n`💬 <b>Повідомлення водію:</b>\\n${$json.driver_message ?? '—'}`\n}}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        864,
+        80
+      ],
+      "id": "501d81af-7241-45c6-b37f-3c11c9875c40",
+      "name": "Reply to Driver",
+      "webhookId": "33d91218-ec2d-46c0-90f7-b6bc9b32d61f",
+      "credentials": {
+        "telegramApi": {
+          "id": "f79wudc0PDCPp5m5",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT module, step, context\nFROM bot_state\nWHERE chat_id = $1::bigint;",
+        "options": {
+          "queryReplacement": "={{ [ $('Telegram Trigger').first().json.message?.chat?.id ?? $('Telegram Trigger').first().json.callback_query?.message?.chat?.id ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        16,
+        0
+      ],
+      "id": "86814222-41de-48f4-912b-75cd2a47b443",
+      "name": "Get Bot State",
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const upd = $('Telegram Trigger').first().json;\nconst state = $input.first().json || {};\nconst cb = upd.callback_query || null;\nconst msg = upd.message || cb?.message || {};\nconst chat_id = msg.chat?.id ?? cb?.from?.id;\nconst text = msg.text || msg.caption || '';\nconst callback_data = cb?.data || '';\nconst photos = msg.photo || [];\nconst photo_file_id = photos.length ? photos[photos.length - 1].file_id : null;\nconst voice_file_id = msg.voice?.file_id || null;\n\nconst isMechanic =\n  callback_data.startsWith('m3:') ||\n  /^\\/(mechanic|tickets|cancel)\\b/i.test(text) ||\n  /^\\/t_\\d+\\b/.test(text) ||\n  state.module === 'm3';\n\nreturn [{\n  json: {\n    route: isMechanic ? 'mechanic' : 'driver',\n    source: 'driver',\n    chat_id,\n    text,\n    voice_file_id,\n    photo_file_id,\n    callback_data,\n    callback_query_id: cb?.id || null,\n    state_step: state.step || null,\n    state_context: state.context || {}\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "d60010d1-c78c-41db-979a-e85d1b6fb048",
+      "name": "Route Update"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "a5cd9612-d231-47de-b1c8-b84381b6cf6e",
+              "leftValue": "={{ $json.route === 'mechanic' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        432,
+        0
+      ],
+      "id": "3c022d23-9892-4fda-b31a-73e3a223cb1c",
+      "name": "Is Mechanic?"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "nUBcGC2YgLsOm2lF",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/nUBcGC2YgLsOm2lF",
+          "cachedResultName": "M3 · Меню механіка"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        640,
+        -128
+      ],
+      "id": "9d90367d-bbd6-427e-bbae-991f8d7eeb52",
+      "name": "Call 'M3 · Меню механіка'"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Bot State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'M3 · Прескринінг'": {
+      "main": [
+        [
+          {
+            "node": "Reply to Driver",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Update": {
+      "main": [
+        [
+          {
+            "node": "Is Mechanic?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Bot State": {
+      "main": [
+        [
+          {
+            "node": "Route Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Mechanic?": {
+      "main": [
+        [
+          {
+            "node": "Call 'M3 · Меню механіка'",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Call 'M3 · Прескринінг'",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "c1732292-03c6-4ba9-9ea0-dcd772d97fe6",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "aac10a3c2e917ca2a4591e324a3dd6f41d02c4258bef58f0a552c02c637bc771"
+  },
+  "nodeGroups": [],
+  "id": "QWO2GpnVGSRtVsN1",
+  "tags": []
+}

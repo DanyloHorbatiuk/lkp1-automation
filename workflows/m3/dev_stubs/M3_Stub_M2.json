@@ -1,0 +1,106 @@
+{
+  "name": "M3 · Stub M2",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "m2/vehicle-pulled",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "3ca93e81-4412-4148-a05d-6a904c0335d4",
+      "name": "Vehicle Pulled",
+      "webhookId": "c9723d6f-6502-47ff-9b1d-8dc68c0e80a4"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "m2/vehicle-ready",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        176
+      ],
+      "id": "e1ff784d-9d2d-4685-90c2-6e6aee178fe5",
+      "name": "Vehicle Ready",
+      "webhookId": "b71753ba-163f-4f9d-8e77-e04e4b43d258"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"ok\": true}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "96806e1a-aace-4a35-9fa8-96e6e6d1b52e",
+      "name": "Respond to Webhook 1"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"ok\": true}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        224,
+        176
+      ],
+      "id": "60e02884-cf58-4fd7-a929-9a881dc195e3",
+      "name": "Respond to Webhook 2"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Vehicle Pulled": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vehicle Ready": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "257e1016-36d2-4c3b-b9d7-1efa336ac1f0",
+  "meta": {
+    "instanceId": "aac10a3c2e917ca2a4591e324a3dd6f41d02c4258bef58f0a552c02c637bc771"
+  },
+  "nodeGroups": [],
+  "id": "xKnzfLvLhjkN1GPk",
+  "tags": []
+}

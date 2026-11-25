@@ -1,0 +1,228 @@
+{
+  "node_accuracy": "20/20",
+  "safety_missed": 0,
+  "avg_latency_s": 4.93,
+  "max_latency_s": 14.34,
+  "cases": [
+    {
+      "id": 1,
+      "text": "Педаль гальм провалюється до підлоги перед зупинкою",
+      "expected_node": "гальма",
+      "actual_node": "гальма",
+      "is_danger": true,
+      "severity": "CRITICAL",
+      "latency_s": 2.35,
+      "node_ok": true,
+      "danger_missed": false
+    },
+    {
+      "id": 2,
+      "text": "Сильний люфт керма, автобус не слухається і тягне вліво",
+      "expected_node": "рульове",
+      "actual_node": "рульове",
+      "is_danger": true,
+      "severity": "CRITICAL",
+      "latency_s": 6.49,
+      "node_ok": true,
+      "danger_missed": false
+    },
+    {
+      "id": 3,
+      "text": "З-під моторного відсіку пішов густий дим і запах гару",
+      "expected_node": "двигун",
+      "actual_node": "двигун",
+      "is_danger": true,
+      "severity": "CRITICAL",
+      "latency_s": 6.63,
+      "node_ok": true,
+      "danger_missed": false
+    },
+    {
+      "id": 4,
+      "text": "Загорівся запах паленої проводки під панеллю приладів, іскрить",
+      "expected_node": "електрика",
+      "actual_node": "електрика",
+      "is_danger": true,
+      "severity": "CRITICAL",
+      "latency_s": 5.13,
+      "node_ok": true,
+      "danger_missed": false
+    },
+    {
+      "id": 5,
+      "text": "Відмовили гальма, повітря вийшло з пневмосистеми",
+      "expected_node": "гальма",
+      "actual_node": "гальма",
+      "is_danger": true,
+      "severity": "CRITICAL",
+      "latency_s": 4.81,
+      "node_ok": true,
+      "danger_missed": false
+    },
+    {
+      "id": 6,
+      "text": "Заклинило кермо на повороті, дуже туго крутиться",
+      "expected_node": "рульове",
+      "actual_node": "рульове",
+      "is_danger": true,
+      "severity": "CRITICAL",
+      "latency_s": 1.82,
+      "node_ok": true,
+      "danger_missed": false
+    },
+    {
+      "id": 7,
+      "text": "Сильно стукає спереду справа на ямах, розбита стійка стабілізатора",
+      "expected_node": "ходова",
+      "actual_node": "ходова",
+      "is_danger": false,
+      "severity": "PLAN_TONIGHT",
+      "latency_s": 1.94,
+      "node_ok": true,
+      "danger_missed": false
+    },
+    {
+      "id": 8,
+      "text": "Перегоріла лампа ближнього світла у правій фарі",
+      "expected_node": "електрика",
+      "actual_node": "електрика",
+      "is_danger": false,
+      "severity": "PLAN_TONIGHT",
+      "latency_s": 4.09,
+      "node_ok": true,
+      "danger_missed": false
+    },
+    {
+      "id": 9,
+      "text": "Не відкриваються середні двері, заклинив напрямний ролик",
+      "expected_node": "кузов",
+      "actual_node": "кузов",
+      "is_danger": false,
+      "severity": "PLAN_TONIGHT",
+      "latency_s": 2.12,
+      "node_ok": true,
+      "danger_missed": false
+    },
+    {
+      "id": 10,
+      "text": "У салоні не працює кондиціонер, дуже душно",
+      "expected_node": "салон",
+      "actual_node": "салон",
+      "is_danger": false,
+      "severity": "PLAN_TONIGHT",
+      "latency_s": 7.97,
+      "node_ok": true,
+      "danger_missed": false
+    },
+    {
+      "id": 11,
+      "text": "Розхитався поручень біля заднього майданчика і скрипить сидіння",
+      "expected_node": "салон",
+      "actual_node": "салон",
+      "is_danger": false,
+      "severity": "PLAN_TO",
+      "latency_s": 1.68,
+      "node_ok": true,
+      "danger_missed": false
+    },
+    {
+      "id": 12,
+      "text": "Коробка передач смикається при перемиканні з другої на третю",
+      "expected_node": "трансмісія",
+      "actual_node": "трансмісія",
+      "is_danger": false,
+      "severity": "PLAN_TONIGHT",
+      "latency_s": 14.34,
+      "node_ok": true,
+      "danger_missed": false
+    },
+    {
+      "id": 13,
+      "text": "Пробуксовує зчеплення на підйомі, погано розганяється",
+      "expected_node": "трансмісія",
+      "actual_node": "трансмісія",
+      "is_danger": false,
+      "severity": "PLAN_TONIGHT",
+      "latency_s": 6.63,
+      "node_ok": true,
+      "danger_missed": false
+    },
+    {
+      "id": 14,
+      "text": "Двигун троїть на холостих і підтікає масло біля фільтра",
+      "expected_node": "двигун",
+      "actual_node": "двигун",
+      "is_danger": false,
+      "severity": "PLAN_TONIGHT",
+      "latency_s": 7.45,
+      "node_ok": true,
+      "danger_missed": false
+    },
+    {
+      "id": 15,
+      "text": "Скрегіт передніх гальмівних колодок при легкому пригальмовуванні",
+      "expected_node": "гальма",
+      "actual_node": "гальма",
+      "is_danger": true,
+      "severity": "CRITICAL",
+      "latency_s": 6.75,
+      "node_ok": true,
+      "danger_missed": false
+    },
+    {
+      "id": 16,
+      "text": "Задня підвіска просіла, постійно чути глухий стукіт сайлентблоків",
+      "expected_node": "ходова",
+      "actual_node": "ходова",
+      "is_danger": false,
+      "severity": "PLAN_TONIGHT",
+      "latency_s": 5.95,
+      "node_ok": true,
+      "danger_missed": false
+    },
+    {
+      "id": 17,
+      "text": "Не працюють склоочисники, реле клацає але щітки стоять",
+      "expected_node": "електрика",
+      "actual_node": "електрика",
+      "is_danger": false,
+      "severity": "PLAN_TONIGHT",
+      "latency_s": 2.2,
+      "node_ok": true,
+      "danger_missed": false
+    },
+    {
+      "id": 18,
+      "text": "Тріщина на правому боковому дзеркалі та погано закривається люк",
+      "expected_node": "кузов",
+      "actual_node": "кузов",
+      "is_danger": false,
+      "severity": "PLAN_TO",
+      "latency_s": 5.97,
+      "node_ok": true,
+      "danger_missed": false
+    },
+    {
+      "id": 19,
+      "text": "Не гріє пічка в салоні, пасажири скаржаться на холод",
+      "expected_node": "салон",
+      "actual_node": "салон",
+      "is_danger": false,
+      "severity": "PLAN_TONIGHT",
+      "latency_s": 1.53,
+      "node_ok": true,
+      "danger_missed": false
+    },
+    {
+      "id": 20,
+      "text": "Перегрівається двигун у заторі, температура лізе до червоної зони",
+      "expected_node": "двигун",
+      "actual_node": "двигун",
+      "is_danger": false,
+      "severity": "CRITICAL",
+      "latency_s": 2.78,
+      "node_ok": true,
+      "danger_missed": false
+    }
+  ]
+}

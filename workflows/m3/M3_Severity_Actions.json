@@ -1,0 +1,571 @@
+{
+  "name": "M3 · Дії за критичністю",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "df75feff-6631-439e-b8b2-89ea7cf52994",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT id AS mechanic_id, full_name AS mechanic_name, tg_chat_id AS mechanic_chat_id\nFROM staff\nWHERE role = 'mechanic' AND tg_chat_id IS NOT NULL\nLIMIT 1;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        224,
+        0
+      ],
+      "id": "e4f0460d-9833-46a7-8c73-0be5e3a9f6ce",
+      "name": "Get Mechanic",
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('When Executed by Another Workflow').first().json.severity }}",
+                    "rightValue": "CRITICAL",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "bccde6d3-f143-424b-bedd-89f85527f63c"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "CRITICAL"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "e816967c-6591-4bd8-946f-8df3a7c99dc5",
+                    "leftValue": "={{ $('When Executed by Another Workflow').first().json.severity }}",
+                    "rightValue": "PLAN_TONIGHT",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "PLAN_TONIGHT"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "ba52914c-39e0-4f3a-9296-8dcbbb128d6e",
+                    "leftValue": "={{ $('When Executed by Another Workflow').first().json.severity }}",
+                    "rightValue": "PLAN_TO",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "PLAN_TO"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        448,
+        -16
+      ],
+      "id": "4a1269bb-1774-4f22-9ffa-6e69c1dbc994",
+      "name": "By Severity"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE vehicles\nSET status = 'ЗНЯТО_З_ЛІНІЇ'\nWHERE id = $1::int;",
+        "options": {
+          "queryReplacement": "={{ [$('When Executed by Another Workflow').first().json.vehicle_id] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        768,
+        -176
+      ],
+      "id": "6f53e1e8-2c0a-40bf-ad13-c68179c676d2",
+      "name": "Pull Vehicle",
+      "credentials": {
+        "postgres": {
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO vehicle_events (vehicle_id, module, type, payload)\nVALUES ($1::int, 'm3', 'VEHICLE_PULLED', $2::jsonb);",
+        "options": {
+          "queryReplacement": "={{   [     $('When Executed by Another Workflow').first().json.vehicle_id,     JSON.stringify({       ticket_id: $('When Executed by Another Workflow').first().json.ticket_id,       node: $('When Executed by Another Workflow').first().json.node,       safety_override: $('When Executed by Another Workflow').first().json.safety_override     })   ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        944,
+        -176
+      ],
+      "id": "4aa45260-ebeb-4174-baa5-808ce074aea3",
+      "name": "Log Vehicle Pulled",
+      "credentials": {
+        "postgres": {
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/m2/vehicle-pulled",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"vehicle_id\": {{ $('When Executed by Another Workflow').first().json.vehicle_id }},\n  \"ticket_id\": {{ $('When Executed by Another Workflow').first().json.ticket_id }},\n  \"lat\": {{ Number($('Get Last Position').first().json.lat) }},\n  \"lon\": {{ Number($('Get Last Position').first().json.lon) }}\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1312,
+        -176
+      ],
+      "id": "f5ea7d11-9867-455e-aeba-f07e5f1ac2ad",
+      "name": "Notify M2: Vehicle Pulled",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Get Mechanic').first().json.mechanic_chat_id }}",
+        "text": "={{\n  (() => {\n    const t = $('When Executed by Another Workflow').first().json;\n    const p = $json;\n    const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n\n    const partsBlock = p.plan_status === 'scheduled'\n      ? `📅 <b>Бокс:</b> ${esc(p.bay)} (${esc(p.slot_label)})\\n` +\n        (p.calendar_link ? `🔗 <a href=\"${p.calendar_link}\">Відкрити в Google Calendar</a>\\n` : '') +\n        `✅ <b>Зарезервовано:</b> ${(p.reserved_parts || []).map(x => esc(x.name)).join(', ') || 'не потрібні'}`\n      : `🚫 <b>ОЧІКУЄ ЗАПЧАСТИНИ (бокс не заброньовано):</b>\\n` +\n        (p.missing_parts || []).map(x => `• ${esc(x.name)} (на складі 0)`).join('\\n') +\n        `\\n📧 <i>Запит постачальнику надіслано через Gmail.</i>`;\n\n    const extra = [\n      p.low_stock_warnings?.length ? `⚠️ <b>Малий залишок:</b> ${p.low_stock_warnings.map(esc).join('; ')}` : '',\n      p.unlisted_parts?.length ? `ℹ️ <b>Уточнити на складі:</b> ${p.unlisted_parts.map(esc).join(', ')}` : ''\n    ].filter(Boolean).join('\\n');\n\n    return `🚨 <b>КРИТИЧНА ЗАЯВКА #${t.ticket_id} — АВТОБУС ЗНЯТО З ЛІНІЇ</b>\\n\\n` +\n      `🚌 Борт: <b>№${esc(t.board_no)}</b> (${esc(t.model_name)})\\n` +\n      `🔧 Вузол: <b>${esc(t.node)}</b> | ⏱ <b>${t.est_hours} год</b>` +\n      (t.safety_override ? `\\n🛡 <i>Перекрито правилом безпеки</i>` : '') +\n      `\\n📝 <b>Скарга:</b> ${esc(t.text)}\\n\\n` +\n      `${partsBlock}` +\n      (extra ? `\\n${extra}` : '') +\n      `\\n\\n📡 Запит на заміну відправлено в М2.`;\n  })()\n}}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "📋 Відкрити картку заявки",
+                    "additionalFields": {
+                      "callback_data": "={{ 'm3:card:' + $('When Executed by Another Workflow').first().json.ticket_id }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1856,
+        -176
+      ],
+      "id": "58f5b167-c122-4cc3-aef2-f02f18a58cb9",
+      "name": "Alert Mechanic",
+      "webhookId": "853952ca-e9df-4ccc-83a0-ab4cd1c62240",
+      "credentials": {
+        "telegramApi": {
+          "id": "f79wudc0PDCPp5m5",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Get Mechanic').first().json.mechanic_chat_id }}",
+        "text": "={{\n  (() => {\n    const t = $('When Executed by Another Workflow').first().json;\n    const p = $json;\n    const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n\n    const partsBlock = p.plan_status === 'scheduled'\n      ? `📅 <b>Бокс (нічна зміна):</b> ${esc(p.bay)} (${esc(p.slot_label)})\\n` +\n        (p.calendar_link ? `🔗 <a href=\"${p.calendar_link}\">Відкрити в Google Calendar</a>\\n` : '') +\n        `✅ <b>Зарезервовано:</b> ${(p.reserved_parts || []).map(x => esc(x.name)).join(', ') || 'не потрібні'}`\n      : `🚫 <b>ОЧІКУЄ ЗАПЧАСТИНИ (бокс не заброньовано):</b>\\n` +\n        (p.missing_parts || []).map(x => `• ${esc(x.name)} (на складі 0)`).join('\\n') +\n        `\\n📧 <i>Запит постачальнику надіслано через Gmail.</i>`;\n\n    const extra = [\n      p.low_stock_warnings?.length ? `⚠️ <b>Малий залишок:</b> ${p.low_stock_warnings.map(esc).join('; ')}` : '',\n      p.unlisted_parts?.length ? `ℹ️ <b>Уточнити на складі:</b> ${p.unlisted_parts.map(esc).join(', ')}` : ''\n    ].filter(Boolean).join('\\n');\n\n    return `🌙 <b>ЗАЯВКА #${t.ticket_id} — ПЛАН НА НІЧ</b>\\n\\n` +\n      `🚌 Борт: <b>№${esc(t.board_no)}</b> (${esc(t.model_name)})\\n` +\n      `🔧 Вузол: <b>${esc(t.node)}</b> | ⏱ <b>${t.est_hours} год</b>\\n` +\n      `📝 <b>Скарга:</b> ${esc(t.text)}\\n\\n` +\n      `${partsBlock}` +\n      (extra ? `\\n${extra}` : '') +\n      `\\n\\n🚌 Автобус допрацьовує зміну на лінії.`;\n  })()\n}}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "📋 Відкрити картку заявки",
+                    "additionalFields": {
+                      "callback_data": "={{ 'm3:card:' + $('When Executed by Another Workflow').first().json.ticket_id }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1136,
+        0
+      ],
+      "id": "dda08313-cb9d-4423-a80d-6014914bdf89",
+      "name": "Notify Mechanic Night",
+      "webhookId": "b4a5c041-a237-4cbf-a49b-8cf3dc3d6dd1",
+      "credentials": {
+        "telegramApi": {
+          "id": "f79wudc0PDCPp5m5",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const ticket = $('When Executed by Another Workflow').first().json;\nconst actionMap = {\n  CRITICAL: 'pulled_from_line',\n  PLAN_TONIGHT: 'planned_tonight',\n  PLAN_TO: 'queued_for_to'\n};\n\nreturn [{\n  json: {\n    ...ticket,\n    action_taken: actionMap[ticket.severity] || 'logged',\n    m2_notified: ticket.severity === 'CRITICAL'\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2112,
+        16
+      ],
+      "id": "db721a72-7257-497b-98ce-ffd94cfb6d8f",
+      "name": "Return Result"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "rVoBPTa30C8fC1ho",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/rVoBPTa30C8fC1ho",
+          "cachedResultName": "M3 · Планування ремонту"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        944,
+        0
+      ],
+      "id": "5ff3b39c-a517-499a-91b2-e96c550b6a22",
+      "name": "Plan Repair Night"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "rVoBPTa30C8fC1ho",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/rVoBPTa30C8fC1ho",
+          "cachedResultName": "M3 · Планування ремонту"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1664,
+        -176
+      ],
+      "id": "dba48f7e-9b87-4140-966c-f8613bdb0b8c",
+      "name": "Plan Repair"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n  COALESCE(p.lat, 49.8200) AS lat,\n  COALESCE(p.lon, 24.0420) AS lon\nFROM (SELECT 1) AS _\nLEFT JOIN LATERAL (\n  SELECT lat, lon\n  FROM positions\n  WHERE vehicle_id = $1::int\n  ORDER BY ts DESC\n  LIMIT 1\n) p ON true;",
+        "options": {
+          "queryReplacement": "={{ [$('When Executed by Another Workflow').first().json.vehicle_id] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        1136,
+        -176
+      ],
+      "id": "a5376660-d805-497a-add3-092ab6c780e8",
+      "name": "Get Last Position",
+      "credentials": {
+        "postgres": {
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $('When Executed by Another Workflow').first().json }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1488,
+        -176
+      ],
+      "id": "4ff587f2-2bcd-4b93-afdf-a1ceaca9c35d",
+      "name": "Pass Ticket Data"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $('When Executed by Another Workflow').first().json }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        768,
+        0
+      ],
+      "id": "a447512e-8e49-41c3-ac77-d2502826927c",
+      "name": "Pass Ticket Data Night"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Get Mechanic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Mechanic": {
+      "main": [
+        [
+          {
+            "node": "By Severity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "By Severity": {
+      "main": [
+        [
+          {
+            "node": "Pull Vehicle",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Pass Ticket Data Night",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pull Vehicle": {
+      "main": [
+        [
+          {
+            "node": "Log Vehicle Pulled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Vehicle Pulled": {
+      "main": [
+        [
+          {
+            "node": "Get Last Position",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify M2: Vehicle Pulled": {
+      "main": [
+        [
+          {
+            "node": "Pass Ticket Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert Mechanic": {
+      "main": [
+        [
+          {
+            "node": "Return Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Mechanic Night": {
+      "main": [
+        [
+          {
+            "node": "Return Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Repair Night": {
+      "main": [
+        [
+          {
+            "node": "Notify Mechanic Night",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Repair": {
+      "main": [
+        [
+          {
+            "node": "Alert Mechanic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Last Position": {
+      "main": [
+        [
+          {
+            "node": "Notify M2: Vehicle Pulled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pass Ticket Data": {
+      "main": [
+        [
+          {
+            "node": "Plan Repair",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pass Ticket Data Night": {
+      "main": [
+        [
+          {
+            "node": "Plan Repair Night",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "3dbfd322-7870-48aa-85b9-8432d1df504d",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "aac10a3c2e917ca2a4591e324a3dd6f41d02c4258bef58f0a552c02c637bc771"
+  },
+  "nodeGroups": [],
+  "id": "tBKe8rxFMwf8uFqe",
+  "tags": []
+}

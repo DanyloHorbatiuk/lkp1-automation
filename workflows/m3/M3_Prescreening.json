@@ -1,0 +1,791 @@
+{
+  "name": "M3 · Прескринінг",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "43ff4bf2-7335-4531-bc4d-85461ea4399b",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "m3/defect",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        192
+      ],
+      "id": "cde9970e-ae47-4f17-96ad-6a6ca52ace37",
+      "name": "Webhook",
+      "webhookId": "411b5e9d-a333-4a59-af56-cd59b1863833"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nconst body = item.body ?? item; // Webhook кладе JSON у .body, Execute Workflow — напряму\n\nconst allowedSources = ['driver', 'passenger', 'inspection', 'planned_to'];\nconst rawSource = String(body.source || (body.chat_id ? 'driver' : 'passenger')).toLowerCase();\nconst source = allowedSources.includes(rawSource) ? rawSource : 'passenger';\n\nconst chatIdRaw = body.reporter_chat_id ?? body.chat_id ?? null;\n\nreturn [{\n  json: {\n    source,\n    chat_id: chatIdRaw ? Number(chatIdRaw) : null,\n    vehicle_id: body.vehicle_id ? Number(body.vehicle_id) : null,\n    board_no: body.board_no ? String(body.board_no) : null,\n    text: body.text || body.description || body.caption || '',\n    voice_file_id: body.voice_file_id || null,\n    photo_file_id: body.photo_file_id || null,\n    photo_url: body.photo_url || null,\n    input_mode: body.voice_file_id ? 'voice' : (body.photo_file_id ? 'photo' : 'text'),\n    from_webhook: Boolean(item.body)\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        192,
+        96
+      ],
+      "id": "5b54e0e5-a487-4257-aae6-23c89fadad93",
+      "name": "Normalize Input"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH target_vehicle AS (\n  SELECT\n    v.id AS vehicle_id,\n    v.board_no,\n    vm.name AS model_name,\n    v.odometer_km,\n    ca.driver_id AS reporter_id\n  FROM vehicles v\n  JOIN vehicle_models vm ON vm.id = v.model_id\n  LEFT JOIN v_current_assignment ca ON ca.vehicle_id = v.id\n  WHERE\n    (NULLIF($1::text, '') IS NOT NULL AND ca.driver_chat_id = NULLIF($1::text, '')::bigint)\n    OR (NULLIF($2::text, '') IS NOT NULL AND v.id = NULLIF($2::text, '')::int)\n    OR (NULLIF($3::text, '') IS NOT NULL AND v.board_no = NULLIF($3::text, ''))\n  LIMIT 1\n)\nSELECT\n  tv.vehicle_id,\n  tv.board_no,\n  tv.model_name,\n  tv.odometer_km,\n  tv.reporter_id,\n  COALESCE(\n    (\n      SELECT string_agg(\n        to_char(t.created_at, 'DD.MM') || ' — ' || COALESCE(t.node, '?') || ': ' || LEFT(COALESCE(t.text, ''), 80),\n        '; ' ORDER BY t.created_at DESC\n      )\n      FROM (\n        SELECT created_at, node, text\n        FROM tickets\n        WHERE vehicle_id = tv.vehicle_id\n        ORDER BY created_at DESC\n        LIMIT 3\n      ) t\n    ),\n    'останніх ремонтів немає'\n  ) AS recent_repairs\nFROM target_vehicle tv;",
+        "options": {
+          "queryReplacement": "={{ [$json.source === 'driver' && !$json.vehicle_id ? $json.chat_id : null, $json.vehicle_id, $json.board_no] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        432,
+        96
+      ],
+      "id": "ee77310a-aba4-4594-b461-b0b2e55a10b7",
+      "name": "Get Vehicle & Repair History",
+      "credentials": {
+        "postgres": {
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('Normalize Input').first().json.input_mode }}",
+                    "rightValue": "voice",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "d76ff039-7217-44a0-9f0d-0610a6cff507"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "voice"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "1964fe87-49f2-4168-8234-c5875bbf6331",
+                    "leftValue": "={{ $('Normalize Input').first().json.input_mode }}",
+                    "rightValue": "photo",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "photo"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "54762a11-d50e-4b5e-9816-f80047ee1520",
+                    "leftValue": "={{ $('Normalize Input').first().json.input_mode }}",
+                    "rightValue": "text",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "text"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        608,
+        80
+      ],
+      "id": "f477228b-ba67-4fef-a9cc-5d832172621e",
+      "name": "Input Type"
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.5-flash-lite",
+          "mode": "list",
+          "cachedResultName": "Gemini 3.5 Flash Lite"
+        },
+        "text": "Опиши видиму технічну несправність автобуса на фото українською мовою (1–2 речення).",
+        "inputType": "binary",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1136,
+        96
+      ],
+      "id": "aeb8d3a0-83a3-4622-9862-0d3e008539c4",
+      "name": "Analyze an image",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "SD9RNvCTSJTaI0Js",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "01184083-ca03-4c73-9dc4-fe396e9979c2",
+              "name": "complaint_text",
+              "value": "={{ [($json.content?.parts?.[0]?.text || $json.text || ''), ($('Normalize Input').first().json.text || '')].filter(Boolean).join(' ').trim() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1328,
+        96
+      ],
+      "id": "ac9b45d6-6f49-4fb6-acb4-13aa6197ac55",
+      "name": "Set Complaint Text"
+    },
+    {
+      "parameters": {
+        "fileSelector": "/prompts/m3_prescreening_prompt.txt",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        368
+      ],
+      "id": "83cc56d4-10df-4cfd-b1fb-5c21ea11285f",
+      "name": "Load Prompt"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Модель автобуса: {{ $('Get Vehicle & Repair History').first().json.model_name }} (борт №{{ $('Get Vehicle & Repair History').first().json.board_no }}, пробіг {{ $('Get Vehicle & Repair History').first().json.odometer_km }} км)\nОстанні ремонти: {{ $('Get Vehicle & Repair History').first().json.recent_repairs }}\nДжерело скарги: {{ $('Normalize Input').first().json.source }}\nСкарга: {{ $('Set Complaint Text').first().json.complaint_text.trim() }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "={{ $('Extract Prompt').first().json.system_prompt }}"
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        736,
+        368
+      ],
+      "id": "7651f490-f74e-40cb-bf06-338705876476",
+      "name": "Basic LLM Chain",
+      "retryOnFail": true,
+      "waitBetweenTries": 2500
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        736,
+        544
+      ],
+      "id": "fe756dd3-384f-4cce-8d37-f9d976bd7521",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "SD9RNvCTSJTaI0Js",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "={{ $('Extract Schema').first().json.json_schema }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        880,
+        544
+      ],
+      "id": "97d408e3-a466-477c-8078-d9664f8ff45b",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "operation": "text",
+        "destinationKey": "system_prompt",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        192,
+        368
+      ],
+      "id": "40eb3978-cce3-46e3-96c7-ec2502fffd0d",
+      "name": "Extract Prompt"
+    },
+    {
+      "parameters": {
+        "fileSelector": "/prompts/m3_prescreening_schema.json",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        368,
+        368
+      ],
+      "id": "2ee75607-aa5c-4e0c-9e35-03eba087eddb",
+      "name": "Load Schema"
+    },
+    {
+      "parameters": {
+        "operation": "text",
+        "destinationKey": "json_schema",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        544,
+        368
+      ],
+      "id": "02dae8ad-71ee-435a-8d32-a260695971dd",
+      "name": "Extract Schema"
+    },
+    {
+      "parameters": {
+        "jsCode": "const norm = $('Normalize Input').first().json;\nconst veh = $('Get Vehicle & Repair History').first().json;\nconst complaintText = $('Set Complaint Text').first().json.complaint_text.trim();\nconst ai = $input.first().json.output ?? $input.first().json;\n\nconst combined = `${complaintText} ${ai.transcript || ''}`.toLowerCase();\nconst rules = [\n  { label: 'гальма',              re: /гальм|тормоз/i },\n  { label: 'педаль провалюється', re: /педал[ьі].{0,25}провалю|провалю.{0,25}педал/i },\n  { label: 'кермо',               re: /керм[оауі]|рульов|руль\\b/i },\n  { label: 'дим',                 re: /\\bдим[уіо]?\\b|димить|задимл/i },\n  { label: 'запах гару',          re: /запах.{0,20}гар|пален[оиа]|смердить.{0,20}гар|гару\\b/i },\n  { label: 'вогонь',              re: /вогон[ь]|вогн[юі]|полум|горить|іскр/i }\n];\n\nconst matched = rules.filter(r => r.re.test(combined)).map(r => r.label);\nconst safetyOverride = matched.length > 0 && ai.severity !== 'CRITICAL';\nconst severity = matched.length > 0 ? 'CRITICAL' : ai.severity;\n\nconst driverMessage = safetyOverride\n  ? 'УВАГА! Критична несправність. Безпечно зупиніть автобус, увімкніть аварійку, висадіть пасажирів і чекайте на заміну.'\n  : ai.driver_message;\n\nreturn [{\n  json: {\n    vehicle_id: veh.vehicle_id,\n    board_no: veh.board_no,\n    model_name: veh.model_name,\n    source: norm.source,\n    reporter_id: norm.source === 'driver' ? veh.reporter_id : null,\n    chat_id: norm.chat_id,\n    from_webhook: norm.from_webhook,\n    text: ai.transcript || complaintText,\n    photo_url: norm.photo_url,\n    node: ai.node,\n    severity,\n    est_hours: Number(ai.est_hours) || 1.0,\n    suggested_parts: ai.suggested_parts || [],\n    driver_message: driverMessage,\n    safety_override: safetyOverride,\n    ai_result: { ...ai, severity, safety_override: safetyOverride, matched_safety_rules: matched }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1104,
+        368
+      ],
+      "id": "42a0c883-9827-49a7-b2cd-1cbac18b135f",
+      "name": "Safety Rules"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO tickets (\n  vehicle_id, source, reporter_id, text, photo_url,\n  node, severity, est_hours, ai_result, status\n)\nVALUES (\n  $1::int, $2::text, NULLIF($3::text, '')::int, $4::text, NULLIF($5::text, ''),\n  $6::text, $7::text, $8::numeric, $9::jsonb, 'new'\n)\nRETURNING id AS ticket_id, vehicle_id, node, severity, est_hours, status, created_at;",
+        "options": {
+          "queryReplacement": "={{ [$json.vehicle_id, $json.source, $json.reporter_id, $json.text, $json.photo_url, $json.node, $json.severity, $json.est_hours, JSON.stringify($json.ai_result)] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        1328,
+        368
+      ],
+      "id": "a820a6a0-fb00-4d59-bb44-d95c0cdfc4fa",
+      "name": "Insert Ticket",
+      "credentials": {
+        "postgres": {
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO vehicle_events (vehicle_id, module, type, payload)\nVALUES ($1::int, 'm3', 'TICKET_CREATED', $2::jsonb);",
+        "options": {
+          "queryReplacement": "={{ [$json.vehicle_id, JSON.stringify({ ticket_id: $json.ticket_id, source: $('Safety Rules').first().json.source, node: $json.node, severity: $json.severity, safety_override: $('Safety Rules').first().json.safety_override })] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        1504,
+        368
+      ],
+      "id": "240ea3e3-bb3c-4de5-8851-e64fd740e9ec",
+      "name": "Log Vehicle Event",
+      "credentials": {
+        "postgres": {
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"ticket_id\": {{ $('Insert Ticket').first().json.ticket_id }},\n  \"vehicle_id\": {{ $('Safety Rules').first().json.vehicle_id }},\n  \"board_no\": {{ JSON.stringify($('Safety Rules').first().json.board_no) }},\n  \"model_name\": {{ JSON.stringify($('Safety Rules').first().json.model_name) }},\n  \"source\": {{ JSON.stringify($('Safety Rules').first().json.source) }},\n  \"text\": {{ JSON.stringify($('Safety Rules').first().json.text) }},\n  \"node\": {{ JSON.stringify($('Safety Rules').first().json.node) }},\n  \"severity\": {{ JSON.stringify($('Safety Rules').first().json.severity) }},\n  \"est_hours\": {{ $('Safety Rules').first().json.est_hours }},\n  \"suggested_parts\": {{ JSON.stringify($('Safety Rules').first().json.suggested_parts) }},\n  \"driver_message\": {{ JSON.stringify($('Safety Rules').first().json.driver_message) }},\n  \"safety_override\": {{ $('Safety Rules').first().json.safety_override }},\n  \"ai_result\": {{ JSON.stringify($('Safety Rules').first().json.ai_result) }}\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1664,
+        368
+      ],
+      "id": "8f31d280-a2e0-4658-962d-bc399515ca73",
+      "name": "Format Output"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1984,
+        368
+      ],
+      "id": "1a32e835-83ae-4fe8-b637-6e26c546d20d",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{ $('Normalize Input').first().json.photo_file_id }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        928,
+        96
+      ],
+      "id": "e3a8938e-ff3a-4453-bb0b-d20a4e4c30a1",
+      "name": "Get a Photo",
+      "webhookId": "29bbe25d-0743-4ac2-bd55-6939c7337a03",
+      "credentials": {
+        "telegramApi": {
+          "id": "f79wudc0PDCPp5m5",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{ $('Normalize Input').first().json.voice_file_id }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        928,
+        -32
+      ],
+      "id": "82380d09-641d-424b-a8e3-8bdbe60e3a62",
+      "name": "Get a Voice",
+      "webhookId": "bc9a4d29-b946-4b1c-bdf3-0b87ba74aa79",
+      "credentials": {
+        "telegramApi": {
+          "id": "f79wudc0PDCPp5m5",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "audio",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.5-flash-lite",
+          "mode": "list",
+          "cachedResultName": "Gemini 3.5 Flash Lite"
+        },
+        "inputType": "binary",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        1136,
+        -32
+      ],
+      "id": "de89da4d-e4b6-4cb1-972e-cb04aa87552a",
+      "name": "Transcribe a recording",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "SD9RNvCTSJTaI0Js",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "tBKe8rxFMwf8uFqe",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/tBKe8rxFMwf8uFqe",
+          "cachedResultName": "M3 · Дії за критичністю"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1824,
+        368
+      ],
+      "id": "e2c7b3c7-0135-47c2-83f8-f3a5bf44df82",
+      "name": "Run Severity Actions"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Normalize Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Input": {
+      "main": [
+        [
+          {
+            "node": "Get Vehicle & Repair History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Vehicle & Repair History": {
+      "main": [
+        [
+          {
+            "node": "Input Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Input Type": {
+      "main": [
+        [
+          {
+            "node": "Get a Voice",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get a Photo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set Complaint Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze an image": {
+      "main": [
+        [
+          {
+            "node": "Set Complaint Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Complaint Text": {
+      "main": [
+        [
+          {
+            "node": "Load Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Prompt": {
+      "main": [
+        [
+          {
+            "node": "Extract Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Prompt": {
+      "main": [
+        [
+          {
+            "node": "Load Schema",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Schema": {
+      "main": [
+        [
+          {
+            "node": "Extract Schema",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Schema": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Safety Rules",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Safety Rules": {
+      "main": [
+        [
+          {
+            "node": "Insert Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Ticket": {
+      "main": [
+        [
+          {
+            "node": "Log Vehicle Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Vehicle Event": {
+      "main": [
+        [
+          {
+            "node": "Format Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Output": {
+      "main": [
+        [
+          {
+            "node": "Run Severity Actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a Photo": {
+      "main": [
+        [
+          {
+            "node": "Analyze an image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a Voice": {
+      "main": [
+        [
+          {
+            "node": "Transcribe a recording",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transcribe a recording": {
+      "main": [
+        [
+          {
+            "node": "Set Complaint Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Severity Actions": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "9d800756-4634-4dd4-a55d-659dde0efdaa",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "aac10a3c2e917ca2a4591e324a3dd6f41d02c4258bef58f0a552c02c637bc771"
+  },
+  "nodeGroups": [],
+  "id": "5nh9xNkuGBW08KnW",
+  "tags": []
+}

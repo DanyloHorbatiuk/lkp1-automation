@@ -1,0 +1,452 @@
+{
+  "name": "M3 · Планування ремонту",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "a93eebda-210d-4aac-b091-274c79e07255",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT p.id, p.name, p.model_id, p.qty, p.reserved,\n       (p.qty - p.reserved) AS available, p.min_qty, p.price_uah\nFROM parts p\nJOIN vehicles v ON v.id = $1::int\nWHERE p.model_id = v.model_id OR p.model_id IS NULL\nORDER BY p.model_id NULLS LAST, p.id;",
+        "options": {
+          "queryReplacement": "={{ [$json.vehicle_id] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        224,
+        0
+      ],
+      "id": "98f350b0-d0da-4c61-9486-adae47f490ee",
+      "name": "Get Model Parts",
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const ticket = $('When Executed by Another Workflow').first().json;\nconst catalog = $input.all().map(i => i.json).filter(p => p && p.id);\nconst suggested = Array.isArray(ticket.suggested_parts) ? ticket.suggested_parts : [];\n\nconst tokenize = (s) =>\n  String(s || '')\n    .toLowerCase()\n    .replace(/[^а-яіїєґa-z0-9\\s]/gi, ' ')\n    .split(/\\s+/)\n    .filter(w => w.length >= 3)\n    .map(w => w.slice(0, Math.min(w.length, 5)));\n\nconst reserved = [];\nconst missing = [];\nconst lowStock = [];\nconst unlisted = [];\nconst matchedIds = new Set();\n\nfor (const rawName of suggested) {\n  const qTokens = tokenize(rawName);\n  if (!qTokens.length) continue;\n\n  let best = null;\n  let bestScore = 0;\n\n  for (const part of catalog) {\n    const pTokens = tokenize(part.name);\n    const hits = qTokens.filter(qt => pTokens.some(pt => pt.startsWith(qt) || qt.startsWith(pt))).length;\n    const score = hits / Math.max(qTokens.length, 1);\n    if (hits >= 1 && score > bestScore && (hits >= 2 || qTokens.length === 1 || score >= 0.5)) {\n      bestScore = score;\n      best = part;\n    }\n  }\n\n  if (!best) {\n    unlisted.push(rawName);\n    continue;\n  }\n  if (matchedIds.has(best.id)) continue;\n  matchedIds.add(best.id);\n\n  const avail = Number(best.available ?? (best.qty - best.reserved));\n  if (avail > 0) {\n    reserved.push({ id: best.id, name: best.name, price_uah: best.price_uah });\n    if (avail - 1 <= Number(best.min_qty)) {\n      lowStock.push(`${best.name} (залишиться ${avail - 1}, мін. ${best.min_qty})`);\n    }\n  } else {\n    missing.push({ id: best.id, name: best.name, qty: best.qty, reserved: best.reserved });\n  }\n}\n\nreturn [{\n  json: {\n    parts_ok: missing.length === 0,\n    to_reserve_ids: reserved.map(p => p.id),\n    reserved_parts: reserved,\n    missing_parts: missing,\n    low_stock_warnings: lowStock,\n    unlisted_parts: unlisted\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "f8551c84-3a8b-4bc1-a216-68c16a7458f7",
+      "name": "Match Parts & Check Stock"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "e98dad64-4b06-4687-872b-b5ae9ecdb3eb",
+              "leftValue": "={{ $json.parts_ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        672,
+        0
+      ],
+      "id": "c276471f-ee65-4011-83da-6288d9799fe4",
+      "name": "Parts Available?"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH target_parts AS (\n  SELECT value::int AS part_id\n  FROM jsonb_array_elements_text($2::jsonb)\n),\ninserted AS (\n  INSERT INTO ticket_parts (ticket_id, part_id, qty)\n  SELECT $1::int, part_id, 1\n  FROM target_parts\n  ON CONFLICT (ticket_id, part_id) DO NOTHING\n  RETURNING part_id\n)\nUPDATE parts p\nSET reserved = p.reserved + 1\nFROM inserted i\nWHERE p.id = i.part_id\nRETURNING p.id, p.name, p.qty, p.reserved, p.min_qty;",
+        "options": {
+          "queryReplacement": "={{ [$('When Executed by Another Workflow').first().json.ticket_id, JSON.stringify($('Match Parts & Check Stock').first().json.to_reserve_ids)] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        896,
+        -96
+      ],
+      "id": "6f2403c6-61d6-4a7a-b610-d858a2bae59d",
+      "name": "Reserve Parts",
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "value": "={{ $json.calendar_id }}",
+          "mode": "id"
+        },
+        "returnAll": true,
+        "timeMin": "={{ new Date().toISOString() }}",
+        "timeMax": "={{ new Date(Date.now() + 48 * 3600 * 1000).toISOString() }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.4,
+      "position": [
+        1216,
+        -96
+      ],
+      "id": "7923c285-bca1-4bec-9a14-324c0c958921",
+      "name": "Get Busy Slots",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "7pdN6wzcrMBHhJqQ",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return [\n  { json: { bay: 'Бокс 1', calendar_id: '49440847f92514751f61d933304a0cba13cb6420f22ae8c9db1f1cb2991707c1@group.calendar.google.com' } },\n  { json: { bay: 'Бокс 2', calendar_id: '5a837018aac885f193559c9c8049a7cfbb8207d1f13dca84f7caacd4e3f47959@group.calendar.google.com' } },\n  { json: { bay: 'Бокс 3', calendar_id: 'bdef0283be8d7503953a065808e383b657a3039a273b0d7e3101081d8a449c49@group.calendar.google.com' } }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1056,
+        -96
+      ],
+      "id": "cb08e70d-ede6-4804-89b4-11f8679f3cb3",
+      "name": "List Bays"
+    },
+    {
+      "parameters": {
+        "jsCode": "const ticket = $('When Executed by Another Workflow').first().json;\nconst bays = $('List Bays').all().map(i => i.json);\nconst durationMin = Math.max(60, Math.round(Number(ticket.est_hours || 1) * 60));\nconst durationMs = durationMin * 60 * 1000;\n\nconst events = $input.all()\n  .map(i => i.json)\n  .filter(e => e?.start?.dateTime && e?.end?.dateTime)\n  .map(e => ({\n    calendar_id: e.organizer?.email || '',\n    summary: String(e.summary || ''),\n    start: new Date(e.start.dateTime).getTime(),\n    end: new Date(e.end.dateTime).getTime()\n  }));\n\nconst now = new Date();\nconst kyivParts = new Intl.DateTimeFormat('en-CA', {\n  timeZone: 'Europe/Kyiv',\n  year: 'numeric', month: '2-digit', day: '2-digit',\n  hour: '2-digit', minute: '2-digit', hour12: false\n}).formatToParts(now).reduce((acc, p) => (acc[p.type] = p.value, acc), {});\n\nconst kyivAsUtc = Date.UTC(\n  Number(kyivParts.year), Number(kyivParts.month) - 1, Number(kyivParts.day),\n  Number(kyivParts.hour === '24' ? 0 : kyivParts.hour), Number(kyivParts.minute)\n);\nconst tzOffsetMs = kyivAsUtc - Date.UTC(\n  now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(),\n  now.getUTCHours(), now.getUTCMinutes()\n);\n\nconst stepMs = 30 * 60 * 1000;\nconst cursor = Math.ceil(now.getTime() / stepMs) * stepMs;\nconst maxSearch = cursor + 48 * 3600 * 1000;\n\nconst isNightWindow = (tsMs) => {\n  const localHour = new Date(tsMs + tzOffsetMs).getUTCHours();\n  return localHour >= 22 || localHour < 6;\n};\n\nlet chosen = bays[0];\nlet chosenStart = cursor;\n\nouter:\nfor (let t = cursor; t <= maxSearch; t += stepMs) {\n  if (ticket.severity === 'PLAN_TONIGHT' && !isNightWindow(t)) continue;\n  const end = t + durationMs;\n\n  for (const bayObj of bays) {\n    const busy = events.some(ev =>\n      ev.start < end &&\n      ev.end > t &&\n      (ev.calendar_id === bayObj.calendar_id || ev.summary.includes(bayObj.bay))\n    );\n    if (!busy) {\n      chosen = bayObj;\n      chosenStart = t;\n      break outer;\n    }\n  }\n}\n\nconst fmtKyiv = (ms) => new Intl.DateTimeFormat('uk-UA', {\n  timeZone: 'Europe/Kyiv',\n  day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'\n}).format(new Date(ms));\n\nreturn [{\n  json: {\n    bay: chosen.bay,\n    calendar_id: chosen.calendar_id,\n    slot_start_iso: new Date(chosenStart).toISOString(),\n    slot_end_iso: new Date(chosenStart + durationMs).toISOString(),\n    slot_label: `${fmtKyiv(chosenStart)} – ${fmtKyiv(chosenStart + durationMs)}`\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1392,
+        -96
+      ],
+      "id": "b364c7e6-419d-435e-b629-b752db366210",
+      "name": "Pick Free Bay & Slot"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH upd AS (\n  UPDATE tickets\n  SET status = 'scheduled',\n      calendar_event_id = $2::text\n  WHERE id = $1::int\n  RETURNING id, vehicle_id, status, calendar_event_id\n)\nINSERT INTO vehicle_events (vehicle_id, module, type, payload)\nSELECT vehicle_id, 'm3', 'REPAIR_SCHEDULED', $3::jsonb\nFROM upd\nRETURNING id AS event_id, vehicle_id, type, payload;",
+        "options": {
+          "queryReplacement": "={{\n  [\n    $('When Executed by Another Workflow').first().json.ticket_id,\n    $('Create Repair Event').first().json.id,\n    JSON.stringify({\n      ticket_id: $('When Executed by Another Workflow').first().json.ticket_id,\n      bay: $('Pick Free Bay & Slot').first().json.bay,\n      calendar_id: $('Pick Free Bay & Slot').first().json.calendar_id,\n      calendar_event_id: $('Create Repair Event').first().json.id,\n      calendar_link: $('Create Repair Event').first().json.htmlLink ?? null,\n      slot_start: $('Pick Free Bay & Slot').first().json.slot_start_iso,\n      slot_end: $('Pick Free Bay & Slot').first().json.slot_end_iso,\n      reserved_part_ids: $('Match Parts & Check Stock').first().json.to_reserve_ids\n    })\n  ]\n}}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        1760,
+        -96
+      ],
+      "id": "f9a789e7-82ef-4ccc-a4ef-b9df8dbaeb2e",
+      "name": "Schedule Ticket",
+      "credentials": {
+        "postgres": {
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const parts = $('Match Parts & Check Stock').first().json;\nconst slot = $('Pick Free Bay & Slot').first().json;\nconst cal = $('Create Repair Event').first().json;\n\nreturn [{\n  json: {\n    plan_status: 'scheduled',\n    bay: slot.bay,\n    slot_label: slot.slot_label,\n    calendar_event_id: cal.id ?? null,\n    calendar_link: cal.htmlLink ?? null,\n    reserved_parts: parts.reserved_parts,\n    missing_parts: [],\n    low_stock_warnings: parts.low_stock_warnings,\n    unlisted_parts: parts.unlisted_parts\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1952,
+        -96
+      ],
+      "id": "a3f71cb4-94b3-49d9-bc8e-44c37f9fa4c8",
+      "name": "Return Scheduled"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH upd AS (\n  UPDATE tickets\n  SET status = 'waiting_parts'\n  WHERE id = $1::int\n  RETURNING id, vehicle_id\n)\nINSERT INTO vehicle_events (vehicle_id, module, type, payload)\nSELECT vehicle_id, 'm3', 'WAITING_PARTS', $2::jsonb\nFROM upd\nRETURNING id;",
+        "options": {
+          "queryReplacement": "={{   [     $('When Executed by Another Workflow').first().json.ticket_id,     JSON.stringify({       ticket_id: $('When Executed by Another Workflow').first().json.ticket_id,       missing_parts: $('Match Parts & Check Stock').first().json.missing_parts.map(p => p.name)     })   ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        896,
+        96
+      ],
+      "id": "3e1c0651-10ce-499e-8605-c4e8dd68bf8a",
+      "name": "Mark Waiting Parts",
+      "credentials": {
+        "postgres": {
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const parts = $('Match Parts & Check Stock').first().json;\n\nreturn [{\n  json: {\n    plan_status: 'waiting_parts',\n    bay: null,\n    slot_label: null,\n    calendar_event_id: null,\n    calendar_link: null,\n    supplier_email_sent: true,\n    reserved_parts: parts.reserved_parts,\n    missing_parts: parts.missing_parts,\n    low_stock_warnings: parts.low_stock_warnings,\n    unlisted_parts: parts.unlisted_parts\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1216,
+        96
+      ],
+      "id": "1e25a253-7264-4982-a394-da53b28b71f6",
+      "name": "Return Waiting"
+    },
+    {
+      "parameters": {
+        "sendTo": "lkp1.automation+supplier@gmail.com",
+        "subject": "={{ `Запит на закупівлю запчастин · Заявка #${$('When Executed by Another Workflow').first().json.ticket_id} (борт №${$('When Executed by Another Workflow').first().json.board_no})` }}",
+        "message": "={{\n  (() => {\n    const t = $('When Executed by Another Workflow').first().json;\n    const p = $('Match Parts & Check Stock').first().json;\n    const list = (p.missing_parts || [])\n      .map(x => `<li><b>${x.name}</b> — на складі: ${x.qty}, у резерві: ${x.reserved}</li>`)\n      .join('');\n\n    return `<p>Добрий день!</p>` +\n      `<p>Просимо підтвердити наявність і терміни поставки запчастин для ЛК «АТП №1»:</p>` +\n      `<ul>${list}</ul>` +\n      `<p><b>Автобус:</b> борт №${t.board_no} (${t.model_name})<br>` +\n      `<b>Заявка:</b> #${t.ticket_id}<br>` +\n      `<b>Несправний вузол:</b> ${t.node}<br>` +\n      `<b>Терміновість:</b> ${t.severity}</p>` +\n      `<p>З повагою,<br>Ремзона ЛК «АТП №1»</p>`;\n  })()\n}}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1056,
+        96
+      ],
+      "id": "dbc892af-60da-4bfb-9d93-42a685454367",
+      "name": "Send a message",
+      "webhookId": "6063df57-e7f1-4ff7-aa7f-200b1dc2e9ae",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "bADda5yVn8YsF33e",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "={{ $json.calendar_id }}",
+          "mode": "id"
+        },
+        "start": "={{ $json.slot_start_iso }}",
+        "end": "={{ $json.slot_end_iso }}",
+        "additionalFields": {
+          "color": "={{ $('When Executed by Another Workflow').first().json.severity === 'CRITICAL' ? '11' : '5' }}",
+          "description": "={{   (() => {     const t = $('When Executed by Another Workflow').first().json;     const p = $('Match Parts & Check Stock').first().json;     return `Заявка #${t.ticket_id} (${t.severity})\\n` +       `Автобус: №${t.board_no} (${t.model_name})\\n` +       `Скарга: ${t.text}\\n` +       `Зарезервовано запчастини: ${(p.reserved_parts || []).map(x => x.name).join(', ') || 'не потрібні'}\\n` +       (p.unlisted_parts?.length ? `Уточнити на складі: ${p.unlisted_parts.join(', ')}` : '');   })() }}",
+          "summary": "={{ `[${$json.bay}] Борт №${$('When Executed by Another Workflow').first().json.board_no} — ${$('When Executed by Another Workflow').first().json.node} (#${$('When Executed by Another Workflow').first().json.ticket_id})` }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.4,
+      "position": [
+        1568,
+        -96
+      ],
+      "id": "f8eff492-e4e7-49a3-9152-c65a2ba84a52",
+      "name": "Create Repair Event",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "7pdN6wzcrMBHhJqQ",
+          "name": "Google Calendar account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Get Model Parts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Model Parts": {
+      "main": [
+        [
+          {
+            "node": "Match Parts & Check Stock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Match Parts & Check Stock": {
+      "main": [
+        [
+          {
+            "node": "Parts Available?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parts Available?": {
+      "main": [
+        [
+          {
+            "node": "Reserve Parts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Waiting Parts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reserve Parts": {
+      "main": [
+        [
+          {
+            "node": "List Bays",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Busy Slots": {
+      "main": [
+        [
+          {
+            "node": "Pick Free Bay & Slot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List Bays": {
+      "main": [
+        [
+          {
+            "node": "Get Busy Slots",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Free Bay & Slot": {
+      "main": [
+        [
+          {
+            "node": "Create Repair Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Ticket": {
+      "main": [
+        [
+          {
+            "node": "Return Scheduled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Waiting Parts": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "Return Waiting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Repair Event": {
+      "main": [
+        [
+          {
+            "node": "Schedule Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "97270ae5-8347-4e30-8c3b-c0ffc3d76eed",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "aac10a3c2e917ca2a4591e324a3dd6f41d02c4258bef58f0a552c02c637bc771"
+  },
+  "nodeGroups": [],
+  "id": "rVoBPTa30C8fC1ho",
+  "tags": []
+}
