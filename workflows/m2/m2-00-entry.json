@@ -1,0 +1,468 @@
+{
+  "id": "lbpRouterM2Entry",
+  "name": "M2 · Вхід",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "bcc740b6-46b6-58c5-83ff-f30fb3f91a59",
+      "name": "Виклик з іншого workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Розбір повідомлення від маршрутизатора → дія М2\nreturn $input.all().map(i => {\n  const p = i.json; let action = 'unknown';\n  if (p.kind === 'location' || p.kind === 'live_location') action = 'location';\n  else if (p.kind === 'callback') action = 'button';\n  else if (p.kind === 'command' && p.command === '/naryad') action = 'naryad';\n  else if (p.kind === 'command' && p.command === '/role') action = 'role';\n  return { json: { ...p, m2_action: action } };\n});"
+      },
+      "id": "2614e89f-06d6-5f13-af74-d20a695a48d0",
+      "name": "Що робимо",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "b16d655a-78cd-5071-9d36-6268310559c1",
+                    "leftValue": "={{ $json.m2_action }}",
+                    "rightValue": "location",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "location"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "aa2b3b1c-c5df-5f9f-8e8b-5fac5f499800",
+                    "leftValue": "={{ $json.m2_action }}",
+                    "rightValue": "button",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "button"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "923c6b6c-77b6-5c82-b173-ba09cd0b69a7",
+                    "leftValue": "={{ $json.m2_action }}",
+                    "rightValue": "naryad",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "naryad"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "16505122-bb8f-5ded-845c-f2afce66ebb3",
+                    "leftValue": "={{ $json.m2_action }}",
+                    "rightValue": "role",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "role"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "88b81316-4e86-591d-9c34-3e0b9d125433",
+                    "leftValue": "={{ $json.m2_action }}",
+                    "rightValue": "unknown",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "unknown"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d97b4c7a-b7a5-5f98-8a10-3cb02599f0f1",
+      "name": "Дія",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lbpM2Tracking000"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "604ac19d-0a40-5adf-8a14-e75a3ca1b07e",
+      "name": "M2 · Трекінг",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        760,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lbpM2Buttons0000"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "8bbde925-8269-50f0-adf5-487cb6bb9705",
+      "name": "M2 · Кнопки",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        760,
+        -150
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT m2_my_assignments($1::jsonb) AS r",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify($json) }}"
+        }
+      },
+      "id": "59d622a8-3759-5ea9-8b71-97aaf0b2e9d5",
+      "name": "Мій наряд",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        760,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// msg(chat_id, text, buttons?) → item для вузла «Telegram: надіслати»\n// buttons: [[{text, data}|{text, url}], ...]\nfunction msg(chat_id, text, buttons) {\n  const body = { chat_id, text, disable_web_page_preview: true };\n  if (buttons && buttons.length) body.reply_markup = { inline_keyboard: buttons.map(row => row.map(b =>\n      b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data })) };\n  return { json: { method: 'sendMessage', body } };\n}\nfunction call(method, body) { return { json: { method, body } }; }\nconst toArr = (x) => Array.isArray(x) ? x : (x == null ? [] : [x]);\n\nreturn $input.all().map((i, k) => {\n  const chat = $('Дія').all()[k].json.chat_id;\n  const items = i.json.r.items;\n  if (!items.length) return msg(chat, 'На сьогодні й завтра нарядів немає.');\n  const text = items.map(a => `${a.date} · маршрут ${a.route_number} (${a.route_name}), вихід ${a.departure_no}\\n` +\n     `автобус №${a.board_no}, ${a.planned_start}–${a.planned_end} · ${a.status}${a.confirmed ? ' ✅' : ''}`).join('\\n\\n');\n  const btns = items.filter(a => !a.confirmed).map(a => [{ text: `Підтверджую (${a.date}, вихід ${a.departure_no})`, data: `m2:c:${a.assignment_id}` }]);\n  return msg(chat, '🗓 Ваш наряд\\n\\n' + text, btns);\n});"
+      },
+      "id": "d74e9af5-15d6-509e-9a6e-70208d3e8b9b",
+      "name": "Текст наряду",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT m2_test_role($1::jsonb) AS r",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify({ chat_id: $json.chat_id, role: ($json.command_args || '').trim() }) }}"
+        }
+      },
+      "id": "1548c42d-08d3-553e-ad7a-748867170cf4",
+      "name": "Тестова роль",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        760,
+        150
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// msg(chat_id, text, buttons?) → item для вузла «Telegram: надіслати»\n// buttons: [[{text, data}|{text, url}], ...]\nfunction msg(chat_id, text, buttons) {\n  const body = { chat_id, text, disable_web_page_preview: true };\n  if (buttons && buttons.length) body.reply_markup = { inline_keyboard: buttons.map(row => row.map(b =>\n      b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data })) };\n  return { json: { method: 'sendMessage', body } };\n}\nfunction call(method, body) { return { json: { method, body } }; }\nconst toArr = (x) => Array.isArray(x) ? x : (x == null ? [] : [x]);\n\nreturn $input.all().map((i, k) => msg($('Дія').all()[k].json.chat_id, i.json.r.message));"
+      },
+      "id": "f30bab98-a961-546b-bf04-12993371ab21",
+      "name": "Текст ролі",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        150
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// msg(chat_id, text, buttons?) → item для вузла «Telegram: надіслати»\n// buttons: [[{text, data}|{text, url}], ...]\nfunction msg(chat_id, text, buttons) {\n  const body = { chat_id, text, disable_web_page_preview: true };\n  if (buttons && buttons.length) body.reply_markup = { inline_keyboard: buttons.map(row => row.map(b =>\n      b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data })) };\n  return { json: { method: 'sendMessage', body } };\n}\nfunction call(method, body) { return { json: { method, body } }; }\nconst toArr = (x) => Array.isArray(x) ? x : (x == null ? [] : [x]);\n\nreturn $input.all().map(i => msg(i.json.chat_id, 'М2: не розпізнано. Спробуйте /naryad або увімкніть трансляцію геолокації.'));"
+      },
+      "id": "8fe43180-db09-54a8-8888-ed4062febb3a",
+      "name": "Не розпізнано",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        760,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lbpTgSendStaff00"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "926c0288-8038-56c0-a1e5-749c3a248d0f",
+      "name": "Telegram: надіслати",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1240,
+        150
+      ]
+    }
+  ],
+  "connections": {
+    "Виклик з іншого workflow": {
+      "main": [
+        [
+          {
+            "node": "Що робимо",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Що робимо": {
+      "main": [
+        [
+          {
+            "node": "Дія",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Дія": {
+      "main": [
+        [
+          {
+            "node": "M2 · Трекінг",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "M2 · Кнопки",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Мій наряд",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Тестова роль",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Не розпізнано",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Мій наряд": {
+      "main": [
+        [
+          {
+            "node": "Текст наряду",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Текст наряду": {
+      "main": [
+        [
+          {
+            "node": "Telegram: надіслати",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Тестова роль": {
+      "main": [
+        [
+          {
+            "node": "Текст ролі",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Текст ролі": {
+      "main": [
+        [
+          {
+            "node": "Telegram: надіслати",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Не розпізнано": {
+      "main": [
+        [
+          {
+            "node": "Telegram: надіслати",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "timezone": "Europe/Kyiv"
+  },
+  "pinData": {},
+  "versionId": "410d37e8-cd02-599a-934c-0c9d5c43be9e",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

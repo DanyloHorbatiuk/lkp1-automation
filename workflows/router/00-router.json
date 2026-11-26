@@ -1,0 +1,270 @@
+{
+  "id": "lbpRouter0000000",
+  "name": "00 · Router",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message",
+          "edited_message",
+          "callback_query"
+        ],
+        "additionalFields": {}
+      },
+      "id": "9ef0c844-0e94-54e2-913d-f2480b7d8d56",
+      "name": "Telegram (бот персоналу)",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "b7fabeda-59c5-5bb0-869d-cd8267409331",
+      "credentials": {
+        "telegramApi": {
+          "id": "lbpCredTgStaff00",
+          "name": "LBP Telegram (бот персоналу)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Перетворює «сирий» update Telegram у єдиний формат для модулів (docs/contracts.md, розд. «Router → модуль»)\nconst out = [];\nfor (const item of $input.all()) {\n  const u = item.json;\n  const m = u.message || u.edited_message || (u.callback_query && u.callback_query.message) || {};\n  const cb = u.callback_query || null;\n  const from = (cb && cb.from) || m.from || {};\n  const chat_id = (m.chat && m.chat.id) || from.id;\n  const p = {\n    update_id: u.update_id,\n    update_type: u.callback_query ? 'callback_query' : (u.edited_message ? 'edited_message' : 'message'),\n    chat_id, message_id: m.message_id,\n    from: { id: from.id, username: from.username || null, first_name: from.first_name || null },\n    kind: 'other', text: null, command: null, command_args: null,\n    callback: null, location: null, voice: null, photo: null,\n    received_at: new Date().toISOString(),\n  };\n  if (cb) {\n    p.kind = 'callback';\n    p.callback = { id: cb.id, data: cb.data || '', message_id: m.message_id, message_text: m.text || null };\n  } else if (m.location) {\n    p.kind = m.location.live_period || u.edited_message ? 'live_location' : 'location';\n    p.location = { lat: m.location.latitude, lon: m.location.longitude,\n                   heading: m.location.heading ?? null, accuracy: m.location.horizontal_accuracy ?? null,\n                   live_period: m.location.live_period ?? null,\n                   ts: new Date(((m.edit_date || m.date) || Date.now() / 1000) * 1000).toISOString() };\n  } else if (m.voice) {\n    p.kind = 'voice'; p.voice = { file_id: m.voice.file_id, duration: m.voice.duration };\n  } else if (m.photo && m.photo.length) {\n    const big = m.photo[m.photo.length - 1];\n    p.kind = 'photo'; p.photo = { file_id: big.file_id, caption: m.caption || null };\n  } else if (typeof m.text === 'string') {\n    p.text = m.text;\n    if (m.text.startsWith('/')) {\n      const [cmd, ...rest] = m.text.trim().split(/\\s+/);\n      p.kind = 'command'; p.command = cmd.split('@')[0].toLowerCase(); p.command_args = rest.join(' ') || null;\n    } else p.kind = 'text';\n  }\n  out.push({ json: p });\n}\nreturn out;"
+      },
+      "id": "4f937e82-065f-5747-8b12-097601a4205f",
+      "name": "Нормалізація",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n  (SELECT row_to_json(s) FROM (SELECT id, role, full_name, is_reserve FROM staff\n     WHERE tg_chat_id = ($1::jsonb->>'chat_id')::bigint AND active) s) AS staff,\n  (SELECT row_to_json(b) FROM (SELECT module, step, context FROM bot_state\n     WHERE chat_id = ($1::jsonb->>'chat_id')::bigint AND module IS NOT NULL\n       AND updated_at > now() - interval '30 minutes') b) AS state,\n  (SELECT value FROM app_config WHERE key = 'router.dev_module') AS dev_module",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify($json) }}"
+        }
+      },
+      "id": "7e8bb9ac-1566-5a0f-9f6d-cd08dd359c02",
+      "name": "Роль і стан діалогу",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// ====== Конфігурація маршрутизатора (без бізнес-логіки) ======\n// Точки входу модулів — фіксовані ID workflow (docs/contracts.md)\nconst ENTRY = {\"m1\": \"lbpRouterM1Entry\", \"m2\": \"lbpRouterM2Entry\", \"m3\": \"lbpRouterM3Entry\", \"m4\": \"lbpRouterM4Entry\"};\n// Команди → модуль. Модулі додають свої команди сюди (лише цей словник).\nconst COMMANDS = {\n  '/naryad': 'm2', '/role': 'm2',\n  '/inspect': 'm1', '/fuel': 'm1', '/endshift': 'm1',\n  '/problem': 'm3', '/repairs': 'm3',\n};\n// Куди йде вільний текст без активного діалогу — за роллю\nconst ROLE_DEFAULT = { driver: 'm3', mechanic: 'm3', dispatcher: 'm2', manager: 'm2' };\n// =============================================================\nconst out = [];\nconst rows = $input.all();\nrows.forEach((row, i) => {\n  const p = { ...$('Нормалізація').all()[i].json };\n  p.staff = row.json.staff || null;\n  p.state = row.json.state || null;\n  let module = null, reason = '';\n  if (p.kind === 'callback') {\n    const m = /^(m[1-4]):/.exec(p.callback.data); module = m ? m[1] : null; reason = 'callback prefix';\n  } else if (p.kind === 'location' || p.kind === 'live_location') {\n    module = 'm2'; reason = 'location → трекінг';\n  } else if (p.kind === 'command' && (p.command === '/start' || p.command === '/help')) {\n    module = null; reason = 'help';\n  } else if (p.kind === 'command' && COMMANDS[p.command]) {\n    module = COMMANDS[p.command]; reason = 'command';\n  } else if (p.state && p.state.module) {\n    module = p.state.module; reason = 'bot_state';\n  } else if (p.kind === 'voice' || p.kind === 'photo') {\n    module = 'm3'; reason = 'voice/photo без стану → М3';\n  } else if (p.staff) {\n    module = ROLE_DEFAULT[p.staff.role] || null; reason = 'role default';\n  }\n  if (!p.staff) { module = null; reason = 'unknown user'; }\n  p.route = { module, reason, target_workflow_id: module ? ENTRY[module] : null };\n  out.push({ json: p });\n});\nreturn out;"
+      },
+      "id": "dd65dde2-de49-5279-b7d2-a836d4ea5fcf",
+      "name": "Маршрут",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "bf1cc4e3-2c5b-5eab-a675-811aae0da371",
+              "leftValue": "={{ !!$json.route.target_workflow_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a335c6e0-90b5-5570-9562-7e20a6d54999",
+      "name": "Є модуль?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.route.target_workflow_id }}"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "ccb951c0-5407-57a0-9ec9-5d8148ae79ca",
+      "name": "Передати в модуль",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1200,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// msg(chat_id, text, buttons?) → item для вузла «Telegram: надіслати»\n// buttons: [[{text, data}|{text, url}], ...]\nfunction msg(chat_id, text, buttons) {\n  const body = { chat_id, text, disable_web_page_preview: true };\n  if (buttons && buttons.length) body.reply_markup = { inline_keyboard: buttons.map(row => row.map(b =>\n      b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data })) };\n  return { json: { method: 'sendMessage', body } };\n}\nfunction call(method, body) { return { json: { method, body } }; }\nconst toArr = (x) => Array.isArray(x) ? x : (x == null ? [] : [x]);\n\nreturn $input.all().map(i => {\n  const p = i.json;\n  if (p.kind === 'callback') return call('answerCallbackQuery', { callback_query_id: p.callback.id, text: 'Невідома кнопка' });\n  if (!p.staff) return msg(p.chat_id,\n    `Вас не знайдено серед працівників АТП.\\nВаш chat_id: ${p.chat_id}\\nПередайте його диспетчеру для реєстрації.`);\n  const role = p.staff.role;\n  const TEXT = {\n    driver: `Команди водія:\\n/inspect — огляд перед виходом (М1)\\n/fuel — чек заправки (М1)\\n/endshift — закрити зміну (М1)\\n` +\n            `/naryad — мій наряд (М2)\\nНесправність — просто надішліть голосове, текст або фото (М3).\\n` +\n            `Трансляція геолокації (📎 → Геопозиція → Транслювати) — автобус з'являється на карті (М2).`,\n    mechanic: `Команди механіка:\\n/repairs — відкриті заявки ремзони (М3)`,\n    dispatcher: `Диспетчер: сповіщення про наряд, контроль виходу і заміни (М2) приходять автоматично.\\n/naryad — наряд`,\n    manager: `Керівник: сповіщення про безпеку, перевитрату пального, документи і дайджест приходять автоматично.` };\n  const KB = {\n    driver: [[{ text: '🚌 Почати зміну', data: 'm1:start' }, { text: '⛽ Заправка', data: 'm1:fuel' }],\n             [{ text: '🏁 Закрити зміну', data: 'm1:end' }, { text: '🛠 Несправність', data: 'm3:new' }]],\n    mechanic: [[{ text: '📋 Заявки', data: 'm3:list' }]] };\n  return msg(p.chat_id, `Вітаю, ${p.staff.full_name} (${role}).\\n` + (TEXT[role] || ''), KB[role] || null);\n});"
+      },
+      "id": "1c70c70a-3f63-5a7a-b187-c8e94e1d3a00",
+      "name": "Довідка / невідомий",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lbpTgSendStaff00"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "3a520887-bedb-53d8-93e9-379cbbe78ef3",
+      "name": "Telegram: надіслати",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1440,
+        100
+      ]
+    }
+  ],
+  "connections": {
+    "Telegram (бот персоналу)": {
+      "main": [
+        [
+          {
+            "node": "Нормалізація",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Нормалізація": {
+      "main": [
+        [
+          {
+            "node": "Роль і стан діалогу",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Роль і стан діалогу": {
+      "main": [
+        [
+          {
+            "node": "Маршрут",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Маршрут": {
+      "main": [
+        [
+          {
+            "node": "Є модуль?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Є модуль?": {
+      "main": [
+        [
+          {
+            "node": "Передати в модуль",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Довідка / невідомий",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Довідка / невідомий": {
+      "main": [
+        [
+          {
+            "node": "Telegram: надіслати",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "timezone": "Europe/Kyiv"
+  },
+  "pinData": {},
+  "versionId": "6fb22662-3443-573c-9d4c-d3af1ddb2be4",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}
