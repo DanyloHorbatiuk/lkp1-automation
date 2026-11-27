@@ -1,0 +1,409 @@
+{
+  "id": "lbpM1CloseShift",
+  "name": "M1 · Закрити зміну",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "m1-cs-trigger",
+      "name": "Виклик з іншого workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH inp AS (\n  SELECT ($1::jsonb->>'chat_id')::bigint AS chat_id\n),\ndrv AS (\n  SELECT s.id, s.full_name, s.role\n  FROM staff s JOIN inp ON s.tg_chat_id = inp.chat_id\n  WHERE s.active = true\n),\nact_shift AS (\n  SELECT\n    sh.id AS shift_id,\n    sh.assignment_id,\n    sh.vehicle_id,\n    sh.odometer_start,\n    to_char(sh.started_at AT TIME ZONE 'Europe/Kyiv', 'HH24:MI') AS started_time,\n    v.board_no,\n    v.plate,\n    v.odometer_km,\n    v.next_service_km,\n    vm.name AS model_name,\n    r.number AS route_number,\n    a.departure_no\n  FROM shifts sh\n  JOIN drv ON sh.driver_id = drv.id\n  JOIN vehicles v ON v.id = sh.vehicle_id\n  JOIN vehicle_models vm ON vm.id = v.model_id\n  LEFT JOIN assignments a ON a.id = sh.assignment_id\n  LEFT JOIN routes r ON r.id = a.route_id\n  WHERE sh.ended_at IS NULL\n    AND sh.admitted = true\n  ORDER BY sh.started_at DESC\n  LIMIT 1\n),\nshift_fuel AS (\n  SELECT COALESCE(SUM(fr.liters), 0) AS total_liters\n  FROM fuel_receipts fr\n  WHERE fr.shift_id = (SELECT shift_id FROM act_shift)\n),\ndisp AS (\n  SELECT COALESCE(jsonb_agg(tg_chat_id), '[]'::jsonb) AS chats\n  FROM staff\n  WHERE role = 'dispatcher' AND active = true AND tg_chat_id IS NOT NULL\n)\nSELECT\n  (SELECT row_to_json(drv) FROM drv) AS driver,\n  (SELECT row_to_json(act_shift) FROM act_shift) AS active_shift,\n  (SELECT total_liters FROM shift_fuel) AS shift_fuel_liters,\n  (SELECT chats FROM disp) AS dispatcher_chats;",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify($json) }}"
+        }
+      },
+      "id": "m1-cs-db-read",
+      "name": "Отримати дані активної зміни",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [240, 0],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map((item, k) => {\n  const ev = $('Виклик з іншого workflow').all()[k].json;\n  const step = ev.user?.state_step || '';\n  const isPhoto = ev.kind === 'photo' && !!ev.photo_file_id && step === 'awaiting_close_photo';\n  return { json: { ev, db: item.json, has_close_photo: isPhoto, photo_file_id: ev.photo_file_id || '' } };\n});"
+      },
+      "id": "m1-cs-check-photo",
+      "name": "Чи є фото приладки",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 0]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-close-photo",
+              "leftValue": "={{ $json.has_close_photo }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "m1-cs-if-photo",
+      "name": "Фото чи діалог",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [720, 0]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "get",
+        "fileId": "={{ $json.photo_file_id }}"
+      },
+      "id": "m1-cs-tg-file",
+      "name": "Завантажити фото з TG",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [960, -180],
+      "credentials": {
+        "telegramApi": {
+          "id": "lbpCredTgStaff00",
+          "name": "LBP Telegram (бот персоналу)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const SYSTEM_PROMPT = `Ти — інженер технічного контролю ЛК «АТП №1» (м. Львів).\nТвоє завдання — розпізнати фото приладової панелі автобуса під час закриття зміни та повернути структурований JSON суворо за заданою схемою.\n\nПравила заповнення полів:\n1. is_readable: true — якщо дисплей одометра та індикатори на панелі чітко видно; false — якщо фото розмите, темне, засвічене або не приладова панель.\n2. odometer_km: ціле число — загальний пробіг автобуса в кілометрах (НЕ добовий пробіг Trip A / Trip B), або null, якщо нечитабельно.\n3. indicators: масив активних індикаторів несправностей зі списку: \"oil_pressure\", \"brakes\", \"overheating\", \"air_pressure\", \"battery\", \"check_engine\", \"abs\", \"other_warning\". Ігноруй штатні індикатори (габарити, ближнє світло, поворотники, двері). Якщо несправностей немає — [].\n4. confidence: число від 0.0 до 1.0.\n5. notes: короткий коментар українською (1 речення) або \"\".`;\n\nconst SCHEMA = {\n  type: 'object',\n  properties: {\n    is_readable: { type: 'boolean' },\n    odometer_km: { type: 'integer', nullable: true },\n    indicators: {\n      type: 'array',\n      items: {\n        type: 'string',\n        enum: ['oil_pressure', 'brakes', 'overheating', 'air_pressure', 'battery', 'check_engine', 'abs', 'other_warning']\n      }\n    },\n    confidence: { type: 'number' },\n    notes: { type: 'string' }\n  },\n  required: ['is_readable', 'odometer_km', 'indicators', 'confidence', 'notes']\n};\n\nconst out = [];\nconst items = $input.all();\nfor (let idx = 0; idx < items.length; idx++) {\n  const item = items[idx];\n  const base = $('Фото чи діалог').all()[idx].json;\n  if (!item.binary?.data) {\n    out.push({ json: { ...base, gemini_skip: true, ai_error: 'Не вдалося завантажити фото з Telegram' } });\n    continue;\n  }\n  const buf = await this.helpers.getBinaryDataBuffer(idx, 'data');\n  const mimeType = item.binary.data.mimeType || 'image/jpeg';\n  const b64 = buf.toString('base64');\n\n  const gemini_payload = {\n    systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },\n    contents: [{\n      role: 'user',\n      parts: [\n        { text: 'Проаналізуй фото приладової панелі автобуса при закритті зміни.' },\n        { inlineData: { mimeType, data: b64 } }\n      ]\n    }],\n    generationConfig: {\n      temperature: 0.1,\n      responseMimeType: 'application/json',\n      responseSchema: SCHEMA\n    }\n  };\n  out.push({ json: { ...base, gemini_skip: false, gemini_payload } });\n}\nreturn out;"
+      },
+      "id": "m1-cs-prep-gemini",
+      "name": "Підготувати запит Gemini",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1200, -180]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.gemini_payload }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "m1-cs-call-gemini",
+      "name": "Gemini Vision (приладка)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1440, -180],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "lbpCredGeminiM10",
+          "name": "LBP Gemini M1"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map((item, k) => {\n  const prev = $('Підготувати запит Gemini').all()[k].json;\n  if (prev.gemini_skip) return { json: { ev: prev.ev, db: prev.db, ai_result: null, ai_error: prev.ai_error } };\n  try {\n    const rawText = item.json?.candidates?.[0]?.content?.parts?.[0]?.text;\n    if (!rawText) return { json: { ev: prev.ev, db: prev.db, ai_result: null, ai_error: item.json?.error?.message || 'Порожня відповідь від Gemini' } };\n    return { json: { ev: prev.ev, db: prev.db, ai_result: JSON.parse(rawText), ai_error: null } };\n  } catch (e) {\n    return { json: { ev: prev.ev, db: prev.db, ai_result: null, ai_error: String(e.message || e) } };\n  }\n});"
+      },
+      "id": "m1-cs-parse-gemini",
+      "name": "Розібрати відповідь Gemini",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1680, -180]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(i => ({ json: { ev: i.json.ev, db: i.json.db, ai_result: null, ai_error: null } }));"
+      },
+      "id": "m1-cs-no-photo",
+      "name": "Без фото",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1200, 140]
+    },
+    {
+      "parameters": {
+        "jsCode": "const IND_LABELS = {\n  oil_pressure: 'низький тиск масла',\n  brakes: 'несправність гальмівної системи',\n  overheating: 'перегрів двигуна',\n  air_pressure: 'низький тиск повітря у пневмосистемі',\n  battery: 'відсутність заряду АКБ',\n  check_engine: 'Check Engine',\n  abs: 'ABS',\n  other_warning: 'сигнальний індикатор несправності'\n};\n\nfunction kb(buttons) {\n  return {\n    inline_keyboard: buttons.map(row => row.map(b =>\n      b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data }\n    ))\n  };\n}\nfunction msg(chat_id, text, buttons) {\n  const body = { chat_id, text, disable_web_page_preview: true };\n  if (buttons && buttons.length) body.reply_markup = kb(buttons);\n  return { method: 'sendMessage', body };\n}\nfunction call(method, body) { return { method, body }; }\n\nreturn $input.all().map(item => {\n  const { ev, db, ai_result, ai_error } = item.json;\n  const u = ev.user || {};\n  const chat_id = ev.chat_id;\n  const cbData = ev.kind === 'callback' ? (ev.callback?.data || '') : '';\n  const tg_messages = [];\n  const m3_defects = [];\n\n  if (ev.kind === 'callback' && ev.callback?.id) {\n    tg_messages.push(call('answerCallbackQuery', { callback_query_id: ev.callback.id }));\n  }\n\n  const sh = db.active_shift;\n  if (!sh) {\n    tg_messages.push(msg(\n      chat_id,\n      'ℹ️ У вас немає активної відкритої зміни для закриття.',\n      [[{ text: '◀️ Головне меню М1', data: 'm1:menu' }]]\n    ));\n    return { json: { chat_id, state_action: 'clear', db_commit: false, tg_messages, m3_defects } };\n  }\n\n  if (cbData === 'm1:shift:close') {\n    const ctx = {\n      shift_id: sh.shift_id,\n      assignment_id: sh.assignment_id,\n      vehicle_id: sh.vehicle_id,\n      board_no: sh.board_no,\n      plate: sh.plate,\n      odometer_start: Number(sh.odometer_start)\n    };\n    tg_messages.push(msg(\n      chat_id,\n      `🏁 Закриття зміни\\nАвтобус №${sh.board_no} (${sh.plate})\\nПочаток зміни: ${sh.started_time}, пробіг на старті: ${sh.odometer_start} км\\n\\nНадішліть фото приладової панелі для фіксації кінцевого пробігу або введіть його вручну:`,\n      [[{ text: '⌨️ Ввести пробіг вручну', data: 'm1:close:manual' }, { text: '❌ Скасувати', data: 'm1:cancel' }]]\n    ));\n    return { json: { chat_id, state_action: 'upsert', step: 'awaiting_close_photo', context: ctx, db_commit: false, tg_messages, m3_defects } };\n  }\n\n  if (cbData === 'm1:close:manual') {\n    const ctx = {\n      shift_id: sh.shift_id,\n      assignment_id: sh.assignment_id,\n      vehicle_id: sh.vehicle_id,\n      board_no: sh.board_no,\n      plate: sh.plate,\n      odometer_start: Number(sh.odometer_start)\n    };\n    tg_messages.push(msg(\n      chat_id,\n      `⌨️ Введіть кінцевий пробіг автобуса №${sh.board_no} цілим числом у кілометрах (не менше ${sh.odometer_start} км):`,\n      [[{ text: '❌ Скасувати', data: 'm1:cancel' }]]\n    ));\n    return { json: { chat_id, state_action: 'upsert', step: 'awaiting_close_manual', context: ctx, db_commit: false, tg_messages, m3_defects } };\n  }\n\n  let odoEnd = null;\n  let indicators = [];\n  let finalAiJson = null;\n  let photoUrl = null;\n\n  if (u.state_step === 'awaiting_close_photo') {\n    if (ev.kind !== 'photo') {\n      tg_messages.push(msg(\n        chat_id,\n        '📸 Очікую фото приладової панелі при закритті зміни або натисніть «Ввести пробіг вручну».',\n        [[{ text: '⌨️ Ввести пробіг вручну', data: 'm1:close:manual' }, { text: '❌ Скасувати', data: 'm1:cancel' }]]\n      ));\n      return { json: { chat_id, state_action: 'none', db_commit: false, tg_messages, m3_defects } };\n    }\n    if (ai_error || !ai_result || ai_result.is_readable !== true || ai_result.odometer_km == null || (ai_result.confidence ?? 0) < 0.65) {\n      const note = ai_result?.notes ? ` (${ai_result.notes})` : (ai_error ? ` (${ai_error})` : '');\n      tg_messages.push(msg(\n        chat_id,\n        `⚠️ Не вдалося надійно зчитати одометр з фото${note}.\\nНадішліть чіткіше фото або введіть пробіг вручну:`,\n        [[{ text: '⌨️ Ввести пробіг вручну', data: 'm1:close:manual' }, { text: '❌ Скасувати', data: 'm1:cancel' }]]\n      ));\n      return { json: { chat_id, state_action: 'none', db_commit: false, tg_messages, m3_defects } };\n    }\n    odoEnd = Math.round(Number(ai_result.odometer_km));\n    indicators = Array.isArray(ai_result.indicators) ? ai_result.indicators : [];\n    finalAiJson = ai_result;\n    photoUrl = ev.photo_file_id ? `tg_file:${ev.photo_file_id}` : null;\n  } else if (u.state_step === 'awaiting_close_manual') {\n    const digits = String(ev.text || '').replace(/\\s+/g, '');\n    if (!/^\\d{1,7}$/.test(digits)) {\n      tg_messages.push(msg(\n        chat_id,\n        '⚠️ Введіть коректне ціле число кінцевого пробігу в кілометрах (лише цифри):',\n        [[{ text: '❌ Скасувати', data: 'm1:cancel' }]]\n      ));\n      return { json: { chat_id, state_action: 'none', db_commit: false, tg_messages, m3_defects } };\n    }\n    odoEnd = Number(digits);\n    finalAiJson = { is_readable: false, manual_input: true, odometer_km: odoEnd, indicators: [], confidence: 1.0, notes: 'Введено водієм вручну при закритті зміни' };\n  } else {\n    tg_messages.push(msg(chat_id, 'Сесія закриття зміни застаріла. Поверніться в меню:', [[{ text: '◀️ Головне меню М1', data: 'm1:menu' }]]));\n    return { json: { chat_id, state_action: 'clear', db_commit: false, tg_messages, m3_defects } };\n  }\n\n  const odoStart = Number(sh.odometer_start ?? sh.odometer_km ?? 0);\n  if (!Number.isFinite(odoEnd) || odoEnd < odoStart) {\n    tg_messages.push(msg(\n      chat_id,\n      `⚠️ Кінцевий пробіг (${odoEnd} км) не може бути меншим за початковий (${odoStart} км).\\nНадішліть інше фото або введіть правильне значення:`,\n      [[{ text: '⌨️ Ввести пробіг вручну', data: 'm1:close:manual' }, { text: '❌ Скасувати', data: 'm1:cancel' }]]\n    ));\n    return { json: { chat_id, state_action: 'none', db_commit: false, tg_messages, m3_defects } };\n  }\n\n  const distKm = odoEnd - odoStart;\n  const fuelLiters = Number(db.shift_fuel_liters || 0);\n  const warnings = [];\n\n  const foundInd = indicators.filter(ind => ind in IND_LABELS);\n  if (foundInd.length > 0) {\n    const desc = foundInd.map(i => IND_LABELS[i]).join(', ');\n    warnings.push(`активні індикатори на панелі: ${desc}`);\n    m3_defects.push({\n      vehicle_id: sh.vehicle_id,\n      source: 'inspection',\n      text: `Післярейсовий огляд (закриття зміни, борт №${sh.board_no}): виявлено індикатор — ${desc}`,\n      photo_url: photoUrl,\n      reporter_chat_id: chat_id\n    });\n  }\n\n  const kmToService = Number(sh.next_service_km) - odoEnd;\n  if (kmToService <= 300) {\n    const toMsg = kmToService <= 0\n      ? `перевищено пробіг планового ТО (${odoEnd} / ${sh.next_service_km} км)`\n      : `до планового ТО залишилось ${kmToService} км`;\n    warnings.push(toMsg);\n    m3_defects.push({\n      vehicle_id: sh.vehicle_id,\n      source: 'planned_to',\n      text: `Автобус №${sh.board_no} після зміни: ${toMsg}`,\n      photo_url: photoUrl,\n      reporter_chat_id: chat_id\n    });\n  }\n\n  if (warnings.length > 0) {\n    const dispChats = Array.isArray(db.dispatcher_chats) ? db.dispatcher_chats : [];\n    for (const dChat of dispChats) {\n      tg_messages.push(msg(\n        dChat,\n        `⚠️ ПІСЛЯРЕЙСОВЕ ЗАУВАЖЕННЯ\\nАвтобус №${sh.board_no} (${sh.plate}) повернувся на базу.\\nВодій: ${db.driver?.full_name || 'Водій'}\\nВиявлено: ${warnings.join('; ')}. Заявку передано в ремзону.`\n      ));\n    }\n  }\n\n  const lines = [\n    `✅ Зміну успішно закрито!`,\n    `Автобус №${sh.board_no} (${sh.plate}) повернуто НА_БАЗІ`,\n    `Пробіг: ${odoStart} → ${odoEnd} км (+${distKm} км)`,\n    fuelLiters > 0 ? `Заправлено за зміну: ${fuelLiters} л` : null,\n    warnings.length > 0 ? `⚠️ Передано в ремзону: ${warnings.join('; ')}.` : null\n  ].filter(Boolean).join('\\n');\n\n  tg_messages.push(msg(\n    chat_id,\n    lines,\n    [[{ text: '◀️ Головне меню М1', data: 'm1:menu' }]]\n  ));\n\n  return {\n    json: {\n      chat_id,\n      state_action: 'clear',\n      db_commit: true,\n      commit: {\n        shift_id: sh.shift_id,\n        assignment_id: sh.assignment_id,\n        vehicle_id: sh.vehicle_id,\n        odometer_start: odoStart,\n        odometer_end: odoEnd,\n        distance_km: distKm,\n        indicators: foundInd,\n        photo_url: photoUrl,\n        ai_result: finalAiJson\n      },\n      tg_messages,\n      m3_defects\n    }\n  };\n});"
+      },
+      "id": "m1-cs-logic",
+      "name": "Логіка закриття зміни",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1960, 0]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH p AS (SELECT $1::jsonb AS d),\ndel AS (\n  DELETE FROM bot_state\n  WHERE chat_id = ((SELECT d->>'chat_id' FROM p))::bigint\n    AND (SELECT d->>'state_action' FROM p) = 'clear'\n),\nups AS (\n  INSERT INTO bot_state (chat_id, module, step, context, updated_at)\n  SELECT\n    ((SELECT d->>'chat_id' FROM p))::bigint,\n    'm1',\n    (SELECT d->>'step' FROM p),\n    COALESCE((SELECT d->'context' FROM p), '{}'::jsonb),\n    now()\n  WHERE (SELECT d->>'state_action' FROM p) = 'upsert'\n  ON CONFLICT (chat_id) DO UPDATE\n  SET module = EXCLUDED.module,\n      step = EXCLUDED.step,\n      context = EXCLUDED.context,\n      updated_at = now()\n),\nupd_shift AS (\n  UPDATE shifts\n  SET ended_at = now(),\n      odometer_end = (SELECT (d->'commit'->>'odometer_end')::int FROM p)\n  WHERE id = (SELECT (d->'commit'->>'shift_id')::int FROM p)\n    AND (SELECT (d->>'db_commit')::boolean FROM p) = true\n  RETURNING id, assignment_id, vehicle_id, odometer_start, odometer_end\n),\nupd_asg AS (\n  UPDATE assignments a\n  SET status = 'done'\n  FROM upd_shift s\n  WHERE a.id = s.assignment_id\n    AND a.status IN ('planned', 'confirmed', 'active')\n  RETURNING a.id\n),\nupd_veh AS (\n  UPDATE vehicles v\n  SET odometer_km = GREATEST(v.odometer_km, s.odometer_end),\n      status = 'НА_БАЗІ'\n  FROM upd_shift s\n  WHERE v.id = s.vehicle_id\n  RETURNING v.id, v.status\n),\nins_insp AS (\n  INSERT INTO inspections (shift_id, checklist, photo_url, ai_result)\n  SELECT\n    s.id,\n    '{\"stage\":\"close_shift\"}'::jsonb,\n    NULLIF((SELECT d->'commit'->>'photo_url' FROM p), ''),\n    (SELECT d->'commit'->'ai_result' FROM p)\n  FROM upd_shift s\n  RETURNING id\n),\nins_ev AS (\n  INSERT INTO vehicle_events (vehicle_id, module, type, payload)\n  SELECT\n    s.vehicle_id,\n    'm1',\n    'SHIFT_CLOSED',\n    jsonb_build_object(\n      'shift_id', s.id,\n      'odometer_start', s.odometer_start,\n      'odometer_end', s.odometer_end,\n      'distance_km', s.odometer_end - s.odometer_start,\n      'indicators', (SELECT d->'commit'->'indicators' FROM p)\n    )\n  FROM upd_shift s\n  RETURNING id\n)\nSELECT\n  (SELECT id FROM upd_shift) AS closed_shift_id,\n  (SELECT status FROM upd_veh) AS new_vehicle_status;",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify($json) }}"
+        }
+      },
+      "id": "m1-cs-db-commit",
+      "name": "Закрити зміну в БД",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [2220, 0],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const out = [];\nfor (const item of $('Логіка закриття зміни').all()) {\n  for (const m of (item.json.tg_messages || [])) out.push({ json: m });\n}\nreturn out;"
+      },
+      "id": "m1-cs-unpack-tg",
+      "name": "Розгорнути повідомлення",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2480, -100]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lbpTgSendStaff00"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "m1-cs-send",
+      "name": "Telegram: надіслати",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [2740, -100]
+    },
+    {
+      "parameters": {
+        "jsCode": "const out = [];\nfor (const item of $('Логіка закриття зміни').all()) {\n  for (const d of (item.json.m3_defects || [])) out.push({ json: d });\n}\nreturn out;"
+      },
+      "id": "m1-cs-unpack-m3",
+      "name": "Розгорнути дефекти для М3",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2480, 140]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/m3/defect",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "m1-cs-call-m3",
+      "name": "Надіслати дефект у М3",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2740, 140],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Виклик з іншого workflow": {
+      "main": [
+        [
+          {
+            "node": "Отримати дані активної зміни",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Отримати дані активної зміни": {
+      "main": [
+        [
+          {
+            "node": "Чи є фото приладки",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Чи є фото приладки": {
+      "main": [
+        [
+          {
+            "node": "Фото чи діалог",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Фото чи діалог": {
+      "main": [
+        [
+          {
+            "node": "Завантажити фото з TG",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Без фото",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Завантажити фото з TG": {
+      "main": [
+        [
+          {
+            "node": "Підготувати запит Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Підготувати запит Gemini": {
+      "main": [
+        [
+          {
+            "node": "Gemini Vision (приладка)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Vision (приладка)": {
+      "main": [
+        [
+          {
+            "node": "Розібрати відповідь Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Розібрати відповідь Gemini": {
+      "main": [
+        [
+          {
+            "node": "Логіка закриття зміни",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Без фото": {
+      "main": [
+        [
+          {
+            "node": "Логіка закриття зміни",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Логіка закриття зміни": {
+      "main": [
+        [
+          {
+            "node": "Закрити зміну в БД",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Закрити зміну в БД": {
+      "main": [
+        [
+          {
+            "node": "Розгорнути повідомлення",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Розгорнути дефекти для М3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Розгорнути повідомлення": {
+      "main": [
+        [
+          {
+            "node": "Telegram: надіслати",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Розгорнути дефекти для М3": {
+      "main": [
+        [
+          {
+            "node": "Надіслати дефект у М3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "timezone": "Europe/Kyiv"
+  }
+}
