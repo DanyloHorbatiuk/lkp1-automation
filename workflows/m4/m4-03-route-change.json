@@ -1,0 +1,154 @@
+{
+  "id": "lbpM4RouteChg000",
+  "name": "M4 · Зміна на маршруті",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "m4/route-change",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "6e233252-a53a-5597-8c11-2710717d5c89",
+      "name": "Подія від М2 (POST /webhook/m4/route-change)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "37fcd3a8-3793-524a-aa1e-cc2d581488aa"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT m4_route_change($1::jsonb) AS r",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify($json.body || {}) }}"
+        }
+      },
+      "id": "18627587-a35a-5106-b9e7-455cd3ef908e",
+      "name": "Що публікувати",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        240,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// msg(chat_id, text, buttons?) → item для вузла «Telegram: надіслати»\n// buttons: [[{text, data}|{text, url}], ...]\nfunction msg(chat_id, text, buttons) {\n  const body = { chat_id, text, disable_web_page_preview: true };\n  if (buttons && buttons.length) body.reply_markup = { inline_keyboard: buttons.map(row => row.map(b =>\n      b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data })) };\n  return { json: { method: 'sendMessage', body } };\n}\nfunction call(method, body) { return { json: { method, body } }; }\nconst toArr = (x) => Array.isArray(x) ? x : (x == null ? [] : [x]);\n\nconst r = $input.first().json.r;\nif (!r.ok || r.duplicate) return [];\nconst out = [];\nif (r.channel) out.push(msg(r.channel, '🚌 ' + r.text));\nfor (const c of toArr(r.passenger_chats)) out.push(msg(c, 'Ваш автобус знято з рейсу. ' + r.text));\nreturn out;"
+      },
+      "id": "fb64a440-b16c-5a91-a267-a6b4dc2afb8c",
+      "name": "Повідомлення",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lbpTgSendPass000"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "679cbc87-f84f-5e3e-b493-d990e78c9d41",
+      "name": "Telegram: канал і пасажири",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, duplicate: $json.r.duplicate, channel: $json.r.channel || null, warning: $json.r.channel ? null : 'no_channel_configured' }) }}",
+        "options": {}
+      },
+      "id": "0d6b68f9-6ef5-5f17-a31f-4e94bcb41d42",
+      "name": "Відповідь М2",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        120
+      ]
+    }
+  ],
+  "connections": {
+    "Подія від М2 (POST /webhook/m4/route-change)": {
+      "main": [
+        [
+          {
+            "node": "Що публікувати",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Що публікувати": {
+      "main": [
+        [
+          {
+            "node": "Повідомлення",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Відповідь М2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Повідомлення": {
+      "main": [
+        [
+          {
+            "node": "Telegram: канал і пасажири",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "timezone": "Europe/Kyiv"
+  },
+  "pinData": {},
+  "versionId": "be39d530-1a16-56a3-aa86-0de4cbdaa0f7",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

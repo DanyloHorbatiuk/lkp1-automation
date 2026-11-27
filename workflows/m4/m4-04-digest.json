@@ -1,0 +1,135 @@
+{
+  "id": "lbpM4Digest00000",
+  "name": "M4 · Дайджест керівнику",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 18 * * *"
+            }
+          ]
+        }
+      },
+      "id": "b1c4e6b1-6c7e-5cbb-b17b-5ce4362b2aed",
+      "name": "Щодня о 18:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT m4_digest('{}'::jsonb) AS r",
+        "options": {}
+      },
+      "id": "1df64873-5b29-5323-843e-a90cba81be10",
+      "name": "Підсумок дня",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        240,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "lbpCredPostgres0",
+          "name": "LBP Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// msg(chat_id, text, buttons?) → item для вузла «Telegram: надіслати»\n// buttons: [[{text, data}|{text, url}], ...]\nfunction msg(chat_id, text, buttons) {\n  const body = { chat_id, text, disable_web_page_preview: true };\n  if (buttons && buttons.length) body.reply_markup = { inline_keyboard: buttons.map(row => row.map(b =>\n      b.url ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data })) };\n  return { json: { method: 'sendMessage', body } };\n}\nfunction call(method, body) { return { json: { method, body } }; }\nconst toArr = (x) => Array.isArray(x) ? x : (x == null ? [] : [x]);\n\nconst r = $input.first().json.r;\nconst c = r.by_category || {};\nconst total = Object.values(c).reduce((a, b) => a + Number(b), 0);\nlet t = `📊 Звернення пасажирів за ${r.date}: ${total}\\n` +\n  [['DEFECT', 'несправності'], ['SAFETY', 'безпека'], ['LOST_ITEM', 'забуті речі'], ['THANKS', 'подяки'], ['OTHER', 'інше']]\n    .map(([k, n]) => `• ${n}: ${c[k] || 0}`).join('\\n');\nif ((r.safety || []).length) t += '\\n\\n⚠️ Скарги на безпеку:\\n' + r.safety.map(s =>\n  `• ${s.time} №${s.board} (${s.route || '—'}), ${s.driver || 'водій ?'}: ${s.summary}${s.urgency === 'high' ? ' [терміново]' : ''}`).join('\\n');\nt += `\\n\\nЗабуті речі, що шукаємо: ${r.lost_open}`;\nreturn toArr(r.manager_chats).map(ch => msg(ch, t));"
+      },
+      "id": "07c8a239-9a3f-5c3d-a022-125d7dfb6136",
+      "name": "Повідомлення",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lbpTgSendStaff00"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "92564ce9-5e94-5100-a79a-621dc1bf53ba",
+      "name": "Telegram: надіслати",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Щодня о 18:00": {
+      "main": [
+        [
+          {
+            "node": "Підсумок дня",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Підсумок дня": {
+      "main": [
+        [
+          {
+            "node": "Повідомлення",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Повідомлення": {
+      "main": [
+        [
+          {
+            "node": "Telegram: надіслати",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "timezone": "Europe/Kyiv"
+  },
+  "pinData": {},
+  "versionId": "058ba589-029c-585f-b24a-63e63ba42ef6",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}
