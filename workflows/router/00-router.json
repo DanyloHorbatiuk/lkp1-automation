@@ -1,6 +1,11 @@
 {
+  "updatedAt": "2026-11-27T00:53:36.059Z",
+  "createdAt": "2026-11-26T16:15:25.549Z",
   "id": "lbpRouter0000000",
   "name": "00 · Router",
+  "description": null,
+  "active": true,
+  "isArchived": false,
   "nodes": [
     {
       "parameters": {
@@ -22,8 +27,8 @@
       "webhookId": "b7fabeda-59c5-5bb0-869d-cd8267409331",
       "credentials": {
         "telegramApi": {
-          "id": "lbpCredTgStaff00",
-          "name": "LBP Telegram (бот персоналу)"
+          "id": "f79wudc0PDCPp5m5",
+          "name": "Telegram account"
         }
       }
     },
@@ -58,14 +63,14 @@
       ],
       "credentials": {
         "postgres": {
-          "id": "lbpCredPostgres0",
-          "name": "LBP Postgres"
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
         }
       }
     },
     {
       "parameters": {
-        "jsCode": "// ====== Конфігурація маршрутизатора (без бізнес-логіки) ======\n// Точки входу модулів — фіксовані ID workflow (docs/contracts.md)\nconst ENTRY = {\"m1\": \"lbpRouterM1Entry\", \"m2\": \"lbpRouterM2Entry\", \"m3\": \"lbpRouterM3Entry\", \"m4\": \"lbpRouterM4Entry\"};\n// Команди → модуль. Модулі додають свої команди сюди (лише цей словник).\nconst COMMANDS = {\n  '/naryad': 'm2', '/role': 'm2',\n  '/inspect': 'm1', '/fuel': 'm1', '/endshift': 'm1',\n  '/problem': 'm3', '/repairs': 'm3',\n};\n// Куди йде вільний текст без активного діалогу — за роллю\nconst ROLE_DEFAULT = { driver: 'm3', mechanic: 'm3', dispatcher: 'm2', manager: 'm2' };\n// =============================================================\nconst out = [];\nconst rows = $input.all();\nrows.forEach((row, i) => {\n  const p = { ...$('Нормалізація').all()[i].json };\n  p.staff = row.json.staff || null;\n  p.state = row.json.state || null;\n  let module = null, reason = '';\n  if (p.kind === 'callback') {\n    const m = /^(m[1-4]):/.exec(p.callback.data); module = m ? m[1] : null; reason = 'callback prefix';\n  } else if (p.kind === 'location' || p.kind === 'live_location') {\n    module = 'm2'; reason = 'location → трекінг';\n  } else if (p.kind === 'command' && (p.command === '/start' || p.command === '/help')) {\n    module = null; reason = 'help';\n  } else if (p.kind === 'command' && COMMANDS[p.command]) {\n    module = COMMANDS[p.command]; reason = 'command';\n  } else if (p.state && p.state.module) {\n    module = p.state.module; reason = 'bot_state';\n  } else if (p.kind === 'voice' || p.kind === 'photo') {\n    module = 'm3'; reason = 'voice/photo без стану → М3';\n  } else if (p.staff) {\n    module = ROLE_DEFAULT[p.staff.role] || null; reason = 'role default';\n  }\n  if (!p.staff) { module = null; reason = 'unknown user'; }\n  p.route = { module, reason, target_workflow_id: module ? ENTRY[module] : null };\n  out.push({ json: p });\n});\nreturn out;"
+        "jsCode": "// ====== Конфігурація маршрутизатора (без бізнес-логіки) ======\n// Точки входу модулів — фіксовані ID workflow (docs/contracts.md)\nconst ENTRY = {\n  \"m1\": \"lbpRouterM1Entry\",\n  \"m2\": \"lbpRouterM2Entry\",\n  \"m3\": \"DAnpPQCQYM7Oet5N\",\n  \"m4\": \"lbpRouterM4Entry\"\n};\n\nconst COMMANDS = {\n  '/naryad': 'm2', '/role': 'm2',\n  '/inspect': 'm1', '/fuel': 'm1', '/endshift': 'm1',\n  '/problem': 'm3', '/repairs': 'm3', '/mechanic': 'm3', '/tickets': 'm3',\n};\n\n// Куди йде вільний текст без активного діалогу — за роллю\nconst ROLE_DEFAULT = { driver: 'm3', mechanic: 'm3', dispatcher: 'm2', manager: 'm2' };\n// =============================================================\nconst out = [];\nconst rows = $input.all();\nrows.forEach((row, i) => {\n  const p = { ...$('Нормалізація').all()[i].json };\n  p.staff = row.json.staff || null;\n  p.state = row.json.state || null;\n  let module = null, reason = '';\n  if (p.kind === 'callback') {\n    const m = /^(m[1-4]):/.exec(p.callback.data); module = m ? m[1] : null; reason = 'callback prefix';\n  } else if (p.kind === 'location' || p.kind === 'live_location') {\n    module = 'm2'; reason = 'location → трекінг';\n  } else if (p.kind === 'command' && (p.command === '/start' || p.command === '/help')) {\n    module = null; reason = 'help';\n  } else if (p.kind === 'command' && COMMANDS[p.command]) {\n    module = COMMANDS[p.command]; reason = 'command';\n  } else if (p.kind === 'command' && /^\\/t_\\d+$/.test(p.command)) {\n  module = 'm3'; reason = 'm3 ticket link';\n  } else if (p.state && p.state.module) {\n    module = p.state.module; reason = 'bot_state';\n  } else if (p.kind === 'voice' || p.kind === 'photo') {\n    module = 'm3'; reason = 'voice/photo без стану → М3';\n  } else if (p.staff) {\n    module = ROLE_DEFAULT[p.staff.role] || null; reason = 'role default';\n  }\n  if (!p.staff) { module = null; reason = 'unknown user'; }\n  p.route = { module, reason, target_workflow_id: module ? ENTRY[module] : null };\n  out.push({ json: p });\n});\nreturn out;"
       },
       "id": "dd65dde2-de49-5279-b7d2-a836d4ea5fcf",
       "name": "Маршрут",
@@ -135,7 +140,7 @@
       "typeVersion": 1.2,
       "position": [
         1200,
-        -100
+        -96
       ]
     },
     {
@@ -148,7 +153,7 @@
       "typeVersion": 2,
       "position": [
         1200,
-        100
+        96
       ]
     },
     {
@@ -176,7 +181,7 @@
       "typeVersion": 1.2,
       "position": [
         1440,
-        100
+        96
       ]
     }
   ],
@@ -255,16 +260,46 @@
       ]
     }
   },
-  "active": false,
   "settings": {
     "executionOrder": "v1",
     "callerPolicy": "workflowsFromSameOwner",
-    "timezone": "Europe/Kyiv"
+    "timezone": "Europe/Kyiv",
+    "binaryMode": "separate"
   },
-  "pinData": {},
-  "versionId": "6fb22662-3443-573c-9d4c-d3af1ddb2be4",
+  "staticData": null,
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "tags": []
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "310a3173-b598-4dc5-bd4b-88326c12a196",
+  "activeVersionId": "310a3173-b598-4dc5-bd4b-88326c12a196",
+  "versionCounter": 23,
+  "triggerCount": 1,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-11-26T16:15:25.552Z",
+      "createdAt": "2026-11-26T16:15:25.552Z",
+      "role": "workflow:owner",
+      "workflowId": "lbpRouter0000000",
+      "projectId": "KFpkZROlhtXybmUm",
+      "project": {
+        "updatedAt": "2026-11-19T21:47:12.049Z",
+        "createdAt": "2026-11-19T21:41:45.127Z",
+        "id": "KFpkZROlhtXybmUm",
+        "name": "lkp1 automation <lkp1.automation@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "725c8e78-76b8-4994-94a9-82ca816548b0"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": "Version 310a3173",
+    "description": ""
+  }
 }

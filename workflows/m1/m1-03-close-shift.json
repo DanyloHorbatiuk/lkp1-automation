@@ -1,6 +1,11 @@
 {
+  "updatedAt": "2026-11-27T00:48:16.499Z",
+  "createdAt": "2026-11-27T00:44:30.045Z",
   "id": "lbpM1CloseShift",
   "name": "M1 · Закрити зміну",
+  "description": null,
+  "active": true,
+  "isArchived": false,
   "nodes": [
     {
       "parameters": {
@@ -10,7 +15,10 @@
       "name": "Виклик з іншого workflow",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.1,
-      "position": [0, 0]
+      "position": [
+        0,
+        0
+      ]
     },
     {
       "parameters": {
@@ -24,11 +32,14 @@
       "name": "Отримати дані активної зміни",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
-      "position": [240, 0],
+      "position": [
+        240,
+        0
+      ],
       "credentials": {
         "postgres": {
-          "id": "lbpCredPostgres0",
-          "name": "LBP Postgres"
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
         }
       }
     },
@@ -40,7 +51,10 @@
       "name": "Чи є фото приладки",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [480, 0]
+      "position": [
+        480,
+        0
+      ]
     },
     {
       "parameters": {
@@ -70,23 +84,30 @@
       "name": "Фото чи діалог",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [720, 0]
+      "position": [
+        720,
+        0
+      ]
     },
     {
       "parameters": {
         "resource": "file",
-        "operation": "get",
-        "fileId": "={{ $json.photo_file_id }}"
+        "fileId": "={{ $json.photo_file_id }}",
+        "additionalFields": {}
       },
       "id": "m1-cs-tg-file",
       "name": "Завантажити фото з TG",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
-      "position": [960, -180],
+      "position": [
+        960,
+        -176
+      ],
+      "webhookId": "a3296b13-ff74-4cb5-880e-39e28628596d",
       "credentials": {
         "telegramApi": {
-          "id": "lbpCredTgStaff00",
-          "name": "LBP Telegram (бот персоналу)"
+          "id": "f79wudc0PDCPp5m5",
+          "name": "Telegram account"
         }
       },
       "onError": "continueRegularOutput"
@@ -99,7 +120,10 @@
       "name": "Підготувати запит Gemini",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1200, -180]
+      "position": [
+        1200,
+        -176
+      ]
     },
     {
       "parameters": {
@@ -118,11 +142,14 @@
       "name": "Gemini Vision (приладка)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1440, -180],
+      "position": [
+        1440,
+        -176
+      ],
       "credentials": {
         "googlePalmApi": {
-          "id": "lbpCredGeminiM10",
-          "name": "LBP Gemini M1"
+          "id": "SD9RNvCTSJTaI0Js",
+          "name": "Google Gemini(PaLM) Api account"
         }
       },
       "onError": "continueRegularOutput"
@@ -135,7 +162,10 @@
       "name": "Розібрати відповідь Gemini",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1680, -180]
+      "position": [
+        1680,
+        -176
+      ]
     },
     {
       "parameters": {
@@ -145,7 +175,10 @@
       "name": "Без фото",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1200, 140]
+      "position": [
+        1200,
+        144
+      ]
     },
     {
       "parameters": {
@@ -155,7 +188,10 @@
       "name": "Логіка закриття зміни",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1960, 0]
+      "position": [
+        1968,
+        0
+      ]
     },
     {
       "parameters": {
@@ -169,11 +205,14 @@
       "name": "Закрити зміну в БД",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
-      "position": [2220, 0],
+      "position": [
+        2224,
+        0
+      ],
       "credentials": {
         "postgres": {
-          "id": "lbpCredPostgres0",
-          "name": "LBP Postgres"
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
         }
       }
     },
@@ -185,7 +224,10 @@
       "name": "Розгорнути повідомлення",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [2480, -100]
+      "position": [
+        2480,
+        -96
+      ]
     },
     {
       "parameters": {
@@ -210,7 +252,10 @@
       "name": "Telegram: надіслати",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
-      "position": [2740, -100]
+      "position": [
+        2736,
+        -96
+      ]
     },
     {
       "parameters": {
@@ -220,7 +265,10 @@
       "name": "Розгорнути дефекти для М3",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [2480, 140]
+      "position": [
+        2480,
+        144
+      ]
     },
     {
       "parameters": {
@@ -230,14 +278,17 @@
         "specifyBody": "json",
         "jsonBody": "={{ $json }}",
         "options": {
-          "timeout": 10000
+          "timeout": 25000
         }
       },
       "id": "m1-cs-call-m3",
       "name": "Надіслати дефект у М3",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [2740, 140],
+      "position": [
+        2736,
+        144
+      ],
       "onError": "continueRegularOutput"
     }
   ],
@@ -366,9 +417,7 @@
             "node": "Розгорнути повідомлення",
             "type": "main",
             "index": 0
-          }
-        ],
-        [
+          },
           {
             "node": "Розгорнути дефекти для М3",
             "type": "main",
@@ -400,10 +449,44 @@
       ]
     }
   },
-  "active": false,
   "settings": {
     "executionOrder": "v1",
     "callerPolicy": "workflowsFromSameOwner",
-    "timezone": "Europe/Kyiv"
+    "timezone": "Europe/Kyiv",
+    "binaryMode": "separate"
+  },
+  "staticData": null,
+  "meta": null,
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "71915667-1351-4ca4-9a88-8de9d339190d",
+  "activeVersionId": "71915667-1351-4ca4-9a88-8de9d339190d",
+  "versionCounter": 4,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-11-27T00:44:30.047Z",
+      "createdAt": "2026-11-27T00:44:30.047Z",
+      "role": "workflow:owner",
+      "workflowId": "lbpM1CloseShift",
+      "projectId": "KFpkZROlhtXybmUm",
+      "project": {
+        "updatedAt": "2026-11-19T21:47:12.049Z",
+        "createdAt": "2026-11-19T21:41:45.127Z",
+        "id": "KFpkZROlhtXybmUm",
+        "name": "lkp1 automation <lkp1.automation@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "725c8e78-76b8-4994-94a9-82ca816548b0"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": "Version 71915667",
+    "description": ""
   }
 }

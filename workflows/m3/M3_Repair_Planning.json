@@ -1,5 +1,11 @@
 {
+  "updatedAt": "2026-11-24T23:08:06.627Z",
+  "createdAt": "2026-11-24T22:05:11.223Z",
+  "id": "rVoBPTa30C8fC1ho",
   "name": "M3 · Планування ремонту",
+  "description": null,
+  "active": true,
+  "isArchived": false,
   "nodes": [
     {
       "parameters": {
@@ -294,7 +300,6 @@
       }
     }
   ],
-  "pinData": {},
   "connections": {
     "When Executed by Another Workflow": {
       "main": [
@@ -436,17 +441,44 @@
       ]
     }
   },
-  "active": true,
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "97270ae5-8347-4e30-8c3b-c0ffc3d76eed",
+  "staticData": null,
   "meta": {
-    "templateCredsSetupCompleted": true,
-    "instanceId": "aac10a3c2e917ca2a4591e324a3dd6f41d02c4258bef58f0a552c02c637bc771"
+    "templateCredsSetupCompleted": true
   },
   "nodeGroups": [],
-  "id": "rVoBPTa30C8fC1ho",
-  "tags": []
+  "pinData": {},
+  "versionId": "97270ae5-8347-4e30-8c3b-c0ffc3d76eed",
+  "activeVersionId": "97270ae5-8347-4e30-8c3b-c0ffc3d76eed",
+  "versionCounter": 91,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-11-24T22:05:11.228Z",
+      "createdAt": "2026-11-24T22:05:11.228Z",
+      "role": "workflow:owner",
+      "workflowId": "rVoBPTa30C8fC1ho",
+      "projectId": "KFpkZROlhtXybmUm",
+      "project": {
+        "updatedAt": "2026-11-19T21:47:12.049Z",
+        "createdAt": "2026-11-19T21:41:45.127Z",
+        "id": "KFpkZROlhtXybmUm",
+        "name": "lkp1 automation <lkp1.automation@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "725c8e78-76b8-4994-94a9-82ca816548b0"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": "Version 97270ae5",
+    "description": ""
+  }
 }

@@ -1,6 +1,11 @@
 {
+  "updatedAt": "2026-11-26T23:55:58.886Z",
+  "createdAt": "2026-11-26T23:49:28.881Z",
   "id": "lbpM4Digest00000",
   "name": "M4 · Дайджест керівнику",
+  "description": null,
+  "active": false,
+  "isArchived": false,
   "nodes": [
     {
       "parameters": {
@@ -38,8 +43,8 @@
       ],
       "credentials": {
         "postgres": {
-          "id": "lbpCredPostgres0",
-          "name": "LBP Postgres"
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
         }
       }
     },
@@ -120,16 +125,46 @@
       ]
     }
   },
-  "active": false,
   "settings": {
     "executionOrder": "v1",
     "callerPolicy": "workflowsFromSameOwner",
-    "timezone": "Europe/Kyiv"
+    "timezone": "Europe/Kyiv",
+    "binaryMode": "separate"
   },
-  "pinData": {},
-  "versionId": "058ba589-029c-585f-b24a-63e63ba42ef6",
+  "staticData": null,
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "tags": []
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "a9f08c0d-320a-47a0-a679-8c41fbdbe380",
+  "activeVersionId": null,
+  "versionCounter": 2,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-11-26T23:49:28.882Z",
+      "createdAt": "2026-11-26T23:49:28.882Z",
+      "role": "workflow:owner",
+      "workflowId": "lbpM4Digest00000",
+      "projectId": "KFpkZROlhtXybmUm",
+      "project": {
+        "updatedAt": "2026-11-19T21:47:12.049Z",
+        "createdAt": "2026-11-19T21:41:45.127Z",
+        "id": "KFpkZROlhtXybmUm",
+        "name": "lkp1 automation <lkp1.automation@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "725c8e78-76b8-4994-94a9-82ca816548b0"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": null,
+    "description": null
+  }
 }

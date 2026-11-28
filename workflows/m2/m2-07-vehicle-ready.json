@@ -1,6 +1,11 @@
 {
+  "updatedAt": "2026-11-26T16:22:08.920Z",
+  "createdAt": "2026-11-26T16:15:25.583Z",
   "id": "lbpM2Ready000000",
   "name": "M2 · Автобус готовий",
+  "description": null,
+  "active": true,
+  "isArchived": false,
   "nodes": [
     {
       "parameters": {
@@ -37,8 +42,8 @@
       ],
       "credentials": {
         "postgres": {
-          "id": "lbpCredPostgres0",
-          "name": "LBP Postgres"
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
         }
       }
     },
@@ -140,16 +145,46 @@
       ]
     }
   },
-  "active": false,
   "settings": {
     "executionOrder": "v1",
     "callerPolicy": "workflowsFromSameOwner",
-    "timezone": "Europe/Kyiv"
+    "timezone": "Europe/Kyiv",
+    "binaryMode": "separate"
   },
-  "pinData": {},
-  "versionId": "6ec6b11c-e7ab-5487-9367-4f7a899e47cc",
+  "staticData": null,
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "tags": []
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "d0a1519a-d89e-4860-95a3-cd96c6778536",
+  "activeVersionId": "d0a1519a-d89e-4860-95a3-cd96c6778536",
+  "versionCounter": 2,
+  "triggerCount": 1,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-11-26T16:15:25.584Z",
+      "createdAt": "2026-11-26T16:15:25.584Z",
+      "role": "workflow:owner",
+      "workflowId": "lbpM2Ready000000",
+      "projectId": "KFpkZROlhtXybmUm",
+      "project": {
+        "updatedAt": "2026-11-19T21:47:12.049Z",
+        "createdAt": "2026-11-19T21:41:45.127Z",
+        "id": "KFpkZROlhtXybmUm",
+        "name": "lkp1 automation <lkp1.automation@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "725c8e78-76b8-4994-94a9-82ca816548b0"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": "Version d0a1519a",
+    "description": ""
+  }
 }

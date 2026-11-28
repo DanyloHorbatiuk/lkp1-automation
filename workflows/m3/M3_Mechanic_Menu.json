@@ -1,5 +1,11 @@
 {
+  "updatedAt": "2026-11-26T23:19:58.724Z",
+  "createdAt": "2026-11-24T23:40:30.627Z",
+  "id": "nUBcGC2YgLsOm2lF",
   "name": "M3 · Меню механіка",
+  "description": null,
+  "active": true,
+  "isArchived": false,
   "nodes": [
     {
       "parameters": {
@@ -415,7 +421,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "WITH upd_ticket AS (\n  UPDATE tickets\n  SET status = 'in_progress'\n  WHERE id = $1::int AND status NOT IN ('done', 'cancelled')\n  RETURNING id, vehicle_id, node\n),\nupd_vehicle AS (\n  UPDATE vehicles v\n  SET status = 'У_РЕМОНТІ'\n  FROM upd_ticket ut\n  WHERE v.id = ut.vehicle_id\n  RETURNING v.id, v.board_no, v.status\n),\nlog_ev AS (\n  INSERT INTO vehicle_events (vehicle_id, module, type, payload)\n  SELECT ut.vehicle_id, 'm3', 'REPAIR_STARTED',\n         jsonb_build_object('ticket_id', ut.id, 'mechanic_chat_id', $2::bigint)\n  FROM upd_ticket ut\n  RETURNING id\n)\nSELECT ut.id AS ticket_id, uv.board_no, uv.status AS vehicle_status\nFROM upd_ticket ut\nJOIN upd_vehicle uv ON uv.id = ut.vehicle_id;",
+        "query": "WITH upd_ticket AS (\n  UPDATE tickets\n  SET status = 'in_progress'\n  WHERE id = $1::int AND status NOT IN ('done', 'cancelled')\n  RETURNING id, vehicle_id, node\n),\nupd_vehicle AS (\n  UPDATE vehicles v\n  SET status = 'У_РЕМОНТІ'\n  FROM upd_ticket ut\n  WHERE v.id = ut.vehicle_id\n  RETURNING v.id, v.board_no, v.status\n),\nlog_ev AS (\n  INSERT INTO vehicle_events (vehicle_id, module, type, payload)\n  SELECT ut.vehicle_id, 'm3', 'IN_REPAIR',\n         jsonb_build_object('ticket_id', ut.id, 'mechanic_chat_id', $2::bigint)\n  FROM upd_ticket ut\n  RETURNING id\n)\nSELECT ut.id AS ticket_id, uv.board_no, uv.status AS vehicle_status\nFROM upd_ticket ut\nJOIN upd_vehicle uv ON uv.id = ut.vehicle_id;",
         "options": {
           "queryReplacement": "={{ [$('Parse Action').first().json.ticket_id, $('Parse Action').first().json.chat_id] }}"
         }
@@ -548,7 +554,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "WITH upd_ticket AS (\n  UPDATE tickets\n  SET status = 'done', closed_at = NOW()\n  WHERE id = $1::int AND status <> 'done'\n  RETURNING id, vehicle_id, node\n),\ndeduct_parts AS (\n  UPDATE parts p\n  SET qty = GREATEST(0, p.qty - tp.qty),\n      reserved = GREATEST(0, p.reserved - tp.qty)\n  FROM ticket_parts tp\n  JOIN upd_ticket ut ON ut.id = tp.ticket_id\n  WHERE p.id = tp.part_id\n  RETURNING p.id, p.name, tp.qty AS used_qty\n),\nupd_vehicle AS (\n  UPDATE vehicles v\n  SET status = 'ГОТОВИЙ'\n  FROM upd_ticket ut\n  WHERE v.id = ut.vehicle_id\n  RETURNING v.id, v.board_no, v.status\n),\nclear_state AS (\n  DELETE FROM bot_state WHERE chat_id = $2::bigint\n),\nlog_ev AS (\n  INSERT INTO vehicle_events (vehicle_id, module, type, payload)\n  SELECT\n    ut.vehicle_id,\n    'm3',\n    'REPAIR_COMPLETED',\n    jsonb_build_object(\n      'ticket_id', ut.id,\n      'mechanic_chat_id', $2::bigint,\n      'comment', $3::text,\n      'photo_file_id', $4::text,\n      'parts_used', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', id, 'name', name, 'qty', used_qty)) FROM deduct_parts), '[]'::jsonb)\n    )\n  FROM upd_ticket ut\n  RETURNING id\n)\nSELECT\n  ut.id AS ticket_id,\n  ut.vehicle_id,\n  uv.board_no,\n  uv.status AS vehicle_status,\n  COALESCE((SELECT json_agg(name) FROM deduct_parts), '[]'::json) AS written_off\nFROM upd_ticket ut\nJOIN upd_vehicle uv ON uv.id = ut.vehicle_id;",
+        "query": "WITH upd_ticket AS (\n  UPDATE tickets\n  SET status = 'done', closed_at = NOW()\n  WHERE id = $1::int AND status <> 'done'\n  RETURNING id, vehicle_id, node\n),\ndeduct_parts AS (\n  UPDATE parts p\n  SET qty = GREATEST(0, p.qty - tp.qty),\n      reserved = GREATEST(0, p.reserved - tp.qty)\n  FROM ticket_parts tp\n  JOIN upd_ticket ut ON ut.id = tp.ticket_id\n  WHERE p.id = tp.part_id\n  RETURNING p.id, p.name, tp.qty AS used_qty\n),\nupd_vehicle AS (\n  UPDATE vehicles v\n  SET status = CASE\n    WHEN EXISTS (\n      SELECT 1 FROM tickets t2\n      WHERE t2.vehicle_id = v.id\n        AND t2.id <> ut.id\n        AND t2.severity = 'CRITICAL'\n        AND t2.status NOT IN ('done', 'cancelled')\n    ) THEN v.status\n    ELSE 'ГОТОВИЙ'\n  END\n  FROM upd_ticket ut\n  WHERE v.id = ut.vehicle_id\n  RETURNING v.id, v.board_no, v.status\n),\nclear_state AS (\n  DELETE FROM bot_state WHERE chat_id = $2::bigint\n),\nlog_ev AS (\n  INSERT INTO vehicle_events (vehicle_id, module, type, payload)\n  SELECT\n    ut.vehicle_id,\n    'm3',\n    'READY',\n    jsonb_build_object(\n      'ticket_id', ut.id,\n      'mechanic_chat_id', $2::bigint,\n      'comment', $3::text,\n      'photo_file_id', $4::text,\n      'parts_used', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', id, 'name', name, 'qty', used_qty)) FROM deduct_parts), '[]'::jsonb)\n    )\n  FROM upd_ticket ut\n  RETURNING id\n)\nSELECT\n  ut.id AS ticket_id,\n  ut.vehicle_id,\n  uv.board_no,\n  uv.status AS vehicle_status,\n  COALESCE((SELECT json_agg(name) FROM deduct_parts), '[]'::json) AS written_off\nFROM upd_ticket ut\nJOIN upd_vehicle uv ON uv.id = ut.vehicle_id;",
         "options": {
           "queryReplacement": "={{   [     $('Parse Action').first().json.ticket_id,     $('Parse Action').first().json.chat_id,     $('Parse Action').first().json.text || 'Ремонт виконано (фотозвіт)',     $('Parse Action').first().json.photo_file_id || null   ] }}"
         }
@@ -662,7 +668,6 @@
       }
     }
   ],
-  "pinData": {},
   "connections": {
     "When Executed by Another Workflow": {
       "main": [
@@ -850,17 +855,44 @@
       ]
     }
   },
-  "active": true,
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "9428b914-7de2-4eea-80c6-dc8477057fe0",
+  "staticData": null,
   "meta": {
-    "templateCredsSetupCompleted": true,
-    "instanceId": "aac10a3c2e917ca2a4591e324a3dd6f41d02c4258bef58f0a552c02c637bc771"
+    "templateCredsSetupCompleted": true
   },
   "nodeGroups": [],
-  "id": "nUBcGC2YgLsOm2lF",
-  "tags": []
+  "pinData": {},
+  "versionId": "408283d9-b20e-4214-92f7-94c9532f7ceb",
+  "activeVersionId": "408283d9-b20e-4214-92f7-94c9532f7ceb",
+  "versionCounter": 208,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-11-24T23:40:30.631Z",
+      "createdAt": "2026-11-24T23:40:30.631Z",
+      "role": "workflow:owner",
+      "workflowId": "nUBcGC2YgLsOm2lF",
+      "projectId": "KFpkZROlhtXybmUm",
+      "project": {
+        "updatedAt": "2026-11-19T21:47:12.049Z",
+        "createdAt": "2026-11-19T21:41:45.127Z",
+        "id": "KFpkZROlhtXybmUm",
+        "name": "lkp1 automation <lkp1.automation@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "725c8e78-76b8-4994-94a9-82ca816548b0"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": "Version 408283d9",
+    "description": ""
+  }
 }

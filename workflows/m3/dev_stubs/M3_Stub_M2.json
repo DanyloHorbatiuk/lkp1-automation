@@ -1,5 +1,11 @@
 {
+  "updatedAt": "2026-11-24T21:45:14.583Z",
+  "createdAt": "2026-11-24T21:18:44.688Z",
+  "id": "xKnzfLvLhjkN1GPk",
   "name": "M3 · Stub M2",
+  "description": null,
+  "active": false,
+  "isArchived": false,
   "nodes": [
     {
       "parameters": {
@@ -66,7 +72,6 @@
       "name": "Respond to Webhook 2"
     }
   ],
-  "pinData": {},
   "connections": {
     "Vehicle Pulled": {
       "main": [
@@ -91,16 +96,42 @@
       ]
     }
   },
-  "active": true,
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "257e1016-36d2-4c3b-b9d7-1efa336ac1f0",
-  "meta": {
-    "instanceId": "aac10a3c2e917ca2a4591e324a3dd6f41d02c4258bef58f0a552c02c637bc771"
-  },
+  "staticData": null,
+  "meta": null,
   "nodeGroups": [],
-  "id": "xKnzfLvLhjkN1GPk",
-  "tags": []
+  "pinData": {},
+  "versionId": "257e1016-36d2-4c3b-b9d7-1efa336ac1f0",
+  "activeVersionId": null,
+  "versionCounter": 25,
+  "triggerCount": 2,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-11-24T21:18:44.697Z",
+      "createdAt": "2026-11-24T21:18:44.697Z",
+      "role": "workflow:owner",
+      "workflowId": "xKnzfLvLhjkN1GPk",
+      "projectId": "KFpkZROlhtXybmUm",
+      "project": {
+        "updatedAt": "2026-11-19T21:47:12.049Z",
+        "createdAt": "2026-11-19T21:41:45.127Z",
+        "id": "KFpkZROlhtXybmUm",
+        "name": "lkp1 automation <lkp1.automation@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "725c8e78-76b8-4994-94a9-82ca816548b0"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": "Version 257e1016",
+    "description": ""
+  }
 }

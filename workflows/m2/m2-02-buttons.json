@@ -1,6 +1,11 @@
 {
+  "updatedAt": "2026-11-26T16:27:07.282Z",
+  "createdAt": "2026-11-26T16:15:25.566Z",
   "id": "lbpM2Buttons0000",
   "name": "M2 · Кнопки",
+  "description": null,
+  "active": true,
+  "isArchived": false,
   "nodes": [
     {
       "parameters": {
@@ -46,8 +51,8 @@
       ],
       "credentials": {
         "postgres": {
-          "id": "lbpCredPostgres0",
-          "name": "LBP Postgres"
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
         }
       }
     },
@@ -139,16 +144,46 @@
       ]
     }
   },
-  "active": false,
   "settings": {
     "executionOrder": "v1",
     "callerPolicy": "workflowsFromSameOwner",
-    "timezone": "Europe/Kyiv"
+    "timezone": "Europe/Kyiv",
+    "binaryMode": "separate"
   },
-  "pinData": {},
-  "versionId": "6971854f-04b8-5ce1-8da9-866139b97b3f",
+  "staticData": null,
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "tags": []
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "71609051-3eb5-4ccc-a5f9-3a9241c2023e",
+  "activeVersionId": "71609051-3eb5-4ccc-a5f9-3a9241c2023e",
+  "versionCounter": 2,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-11-26T16:15:25.568Z",
+      "createdAt": "2026-11-26T16:15:25.568Z",
+      "role": "workflow:owner",
+      "workflowId": "lbpM2Buttons0000",
+      "projectId": "KFpkZROlhtXybmUm",
+      "project": {
+        "updatedAt": "2026-11-19T21:47:12.049Z",
+        "createdAt": "2026-11-19T21:41:45.127Z",
+        "id": "KFpkZROlhtXybmUm",
+        "name": "lkp1 automation <lkp1.automation@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "725c8e78-76b8-4994-94a9-82ca816548b0"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": "Version 71609051",
+    "description": ""
+  }
 }

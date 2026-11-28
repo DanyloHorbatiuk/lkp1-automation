@@ -1,0 +1,1154 @@
+{
+  "uid": "lbp-m2",
+  "title": "М2 · Диспетчеризація лінії",
+  "tags": [
+    "M2",
+    "lbp"
+  ],
+  "timezone": "Europe/Kyiv",
+  "refresh": "10s",
+  "time": {
+    "from": "now-14d",
+    "to": "now"
+  },
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Рейси сьогодні, % виконання",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "lbp-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "lbp-postgres"
+          },
+          "rawSql": "SELECT trips_done_pct_today FROM v_m2_kpi",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "description": "Виконані рейси / рейси, що мали завершитись до цього моменту",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 90
+              },
+              {
+                "color": "green",
+                "value": 97
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Рейси за 30 днів, %",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "lbp-postgres"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "lbp-postgres"
+          },
+          "rawSql": "SELECT trips_done_pct_30d FROM v_m2_kpi",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "description": "",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 90
+              },
+              {
+                "color": "green",
+                "value": 97
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Час заміни автобуса, хв (30 дн.)",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "lbp-postgres"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "lbp-postgres"
+          },
+          "rawSql": "SELECT avg_replacement_min_30d FROM v_m2_kpi",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "description": "Від сигналу ремзони до прибуття резерву в точку сходу. Ціль ≤ 15 хв (було ~45 хв обдзвоном)",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 15
+              },
+              {
+                "color": "red",
+                "value": 25
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Рішення про заміну, с",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "lbp-postgres"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "lbp-postgres"
+          },
+          "rawSql": "SELECT avg_decision_sec_30d FROM v_m2_kpi",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "description": "Від сигналу ремзони до наряду резервному водію. Ціль < 60 с",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 60
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Автобусів на лінії",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "lbp-postgres"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "lbp-postgres"
+          },
+          "rawSql": "SELECT on_line_now FROM v_m2_kpi",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "description": "",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Виходів у наряді на завтра",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "lbp-postgres"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "lbp-postgres"
+          },
+          "rawSql": "SELECT roster_tomorrow FROM v_m2_kpi",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "description": "",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "type": "geomap",
+      "title": "Карта: автобуси на лінії",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "lbp-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 14,
+        "h": 14
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "lbp-postgres"
+          },
+          "rawSql": "SELECT board_no, vehicle_status, route_number, driver_name, lat, lon, age_min FROM v_m2_last_positions",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "lbp-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT m.name, m.route_number, m.lat, m.lon,\n CASE WHEN m.is_terminal THEN 'кінцева' ELSE 'зупинка' END AS kind,\n (SELECT count(*) FROM routes r2 WHERE r2.id < r.id) AS route_idx,\n CASE WHEN m.is_terminal THEN 15 ELSE 10 END AS sz_ring,\n CASE WHEN m.is_terminal THEN 8 ELSE 5 END AS sz_dot,\n CASE WHEN m.is_terminal THEN m.route_number ELSE '' END AS label\nFROM v_m2_stops_map m JOIN routes r ON r.number = m.route_number\nORDER BY r.id, m.seq"
+        },
+        {
+          "refId": "R1",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "lbp-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT route_number, seq, name, lat, lon FROM v_m2_stops_map\nWHERE route_number = (SELECT number FROM routes ORDER BY id OFFSET 0 LIMIT 1)\nORDER BY seq"
+        },
+        {
+          "refId": "R2",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "lbp-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT route_number, seq, name, lat, lon FROM v_m2_stops_map\nWHERE route_number = (SELECT number FROM routes ORDER BY id OFFSET 1 LIMIT 1)\nORDER BY seq"
+        },
+        {
+          "refId": "R3",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "lbp-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT route_number, seq, name, lat, lon FROM v_m2_stops_map\nWHERE route_number = (SELECT number FROM routes ORDER BY id OFFSET 2 LIMIT 1)\nORDER BY seq"
+        },
+        {
+          "refId": "R4",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "lbp-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT route_number, seq, name, lat, lon FROM v_m2_stops_map\nWHERE route_number = (SELECT number FROM routes ORDER BY id OFFSET 3 LIMIT 1)\nORDER BY seq"
+        },
+        {
+          "refId": "R5",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "lbp-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT route_number, seq, name, lat, lon FROM v_m2_stops_map\nWHERE route_number = (SELECT number FROM routes ORDER BY id OFFSET 4 LIMIT 1)\nORDER BY seq"
+        }
+      ],
+      "options": {
+        "view": {
+          "id": "coords",
+          "lat": 49.83,
+          "lon": 24.02,
+          "zoom": 12.5,
+          "allLayers": true
+        },
+        "controls": {
+          "showZoom": true,
+          "mouseWheelZoom": true,
+          "showAttribution": true
+        },
+        "basemap": {
+          "type": "esri-xyz",
+          "name": "Підкладка",
+          "config": {
+            "server": "custom",
+            "url": "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+            "attribution": "Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors"
+          }
+        },
+        "tooltip": {
+          "mode": "details"
+        },
+        "layers": [
+          {
+            "type": "route",
+            "name": "Маршрут #1",
+            "tooltip": false,
+            "config": {
+              "arrow": 0,
+              "style": {
+                "color": {
+                  "fixed": "#E5484D"
+                },
+                "lineWidth": 6,
+                "opacity": 0.85,
+                "size": {
+                  "fixed": 1
+                },
+                "symbol": {
+                  "mode": "fixed",
+                  "fixed": "img/icons/marker/circle.svg"
+                }
+              }
+            },
+            "location": {
+              "mode": "coords",
+              "latitude": "lat",
+              "longitude": "lon"
+            },
+            "filterData": {
+              "id": "byRefId",
+              "options": "R1"
+            }
+          },
+          {
+            "type": "route",
+            "name": "Маршрут #2",
+            "tooltip": false,
+            "config": {
+              "arrow": 0,
+              "style": {
+                "color": {
+                  "fixed": "#3E63DD"
+                },
+                "lineWidth": 6,
+                "opacity": 0.85,
+                "size": {
+                  "fixed": 1
+                },
+                "symbol": {
+                  "mode": "fixed",
+                  "fixed": "img/icons/marker/circle.svg"
+                }
+              }
+            },
+            "location": {
+              "mode": "coords",
+              "latitude": "lat",
+              "longitude": "lon"
+            },
+            "filterData": {
+              "id": "byRefId",
+              "options": "R2"
+            }
+          },
+          {
+            "type": "route",
+            "name": "Маршрут #3",
+            "tooltip": false,
+            "config": {
+              "arrow": 0,
+              "style": {
+                "color": {
+                  "fixed": "#30A46C"
+                },
+                "lineWidth": 6,
+                "opacity": 0.85,
+                "size": {
+                  "fixed": 1
+                },
+                "symbol": {
+                  "mode": "fixed",
+                  "fixed": "img/icons/marker/circle.svg"
+                }
+              }
+            },
+            "location": {
+              "mode": "coords",
+              "latitude": "lat",
+              "longitude": "lon"
+            },
+            "filterData": {
+              "id": "byRefId",
+              "options": "R3"
+            }
+          },
+          {
+            "type": "route",
+            "name": "Маршрут #4",
+            "tooltip": false,
+            "config": {
+              "arrow": 0,
+              "style": {
+                "color": {
+                  "fixed": "#F76B15"
+                },
+                "lineWidth": 6,
+                "opacity": 0.85,
+                "size": {
+                  "fixed": 1
+                },
+                "symbol": {
+                  "mode": "fixed",
+                  "fixed": "img/icons/marker/circle.svg"
+                }
+              }
+            },
+            "location": {
+              "mode": "coords",
+              "latitude": "lat",
+              "longitude": "lon"
+            },
+            "filterData": {
+              "id": "byRefId",
+              "options": "R4"
+            }
+          },
+          {
+            "type": "route",
+            "name": "Маршрут #5",
+            "tooltip": false,
+            "config": {
+              "arrow": 0,
+              "style": {
+                "color": {
+                  "fixed": "#8E4EC6"
+                },
+                "lineWidth": 6,
+                "opacity": 0.85,
+                "size": {
+                  "fixed": 1
+                },
+                "symbol": {
+                  "mode": "fixed",
+                  "fixed": "img/icons/marker/circle.svg"
+                }
+              }
+            },
+            "location": {
+              "mode": "coords",
+              "latitude": "lat",
+              "longitude": "lon"
+            },
+            "filterData": {
+              "id": "byRefId",
+              "options": "R5"
+            }
+          },
+          {
+            "type": "esri-xyz",
+            "name": "Підписи",
+            "config": {
+              "server": "custom",
+              "url": "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
+              "attribution": "Tiles © Esri"
+            },
+            "opacity": 0.9
+          },
+          {
+            "type": "markers",
+            "name": "Зупинки · обвідка",
+            "tooltip": false,
+            "config": {
+              "showLegend": false,
+              "style": {
+                "size": {
+                  "field": "sz_ring",
+                  "fixed": 10,
+                  "min": 10,
+                  "max": 15
+                },
+                "color": {
+                  "field": "route_idx",
+                  "fixed": "#3E63DD"
+                },
+                "opacity": 1,
+                "symbol": {
+                  "mode": "fixed",
+                  "fixed": "img/icons/marker/circle.svg"
+                },
+                "text": {
+                  "field": "label",
+                  "mode": "field",
+                  "fixed": ""
+                },
+                "textConfig": {
+                  "fontSize": 13,
+                  "offsetX": 0,
+                  "offsetY": -17,
+                  "textAlign": "center",
+                  "textBaseline": "middle"
+                }
+              }
+            },
+            "location": {
+              "mode": "coords",
+              "latitude": "lat",
+              "longitude": "lon"
+            },
+            "filterData": {
+              "id": "byRefId",
+              "options": "B"
+            }
+          },
+          {
+            "type": "markers",
+            "name": "Зупинки",
+            "tooltip": true,
+            "config": {
+              "showLegend": false,
+              "style": {
+                "size": {
+                  "field": "sz_dot",
+                  "fixed": 5,
+                  "min": 5,
+                  "max": 8
+                },
+                "color": {
+                  "fixed": "#FFFFFF"
+                },
+                "opacity": 1,
+                "symbol": {
+                  "mode": "fixed",
+                  "fixed": "img/icons/marker/circle.svg"
+                }
+              }
+            },
+            "location": {
+              "mode": "coords",
+              "latitude": "lat",
+              "longitude": "lon"
+            },
+            "filterData": {
+              "id": "byRefId",
+              "options": "B"
+            }
+          },
+          {
+            "type": "markers",
+            "name": "Автобуси · ореол",
+            "tooltip": false,
+            "config": {
+              "showLegend": false,
+              "style": {
+                "size": {
+                  "fixed": 20
+                },
+                "color": {
+                  "fixed": "#FFFFFF"
+                },
+                "opacity": 0.95,
+                "symbol": {
+                  "mode": "fixed",
+                  "fixed": "img/icons/marker/circle.svg"
+                }
+              }
+            },
+            "location": {
+              "mode": "coords",
+              "latitude": "lat",
+              "longitude": "lon"
+            },
+            "filterData": {
+              "id": "byRefId",
+              "options": "A"
+            }
+          },
+          {
+            "type": "markers",
+            "name": "Автобуси",
+            "tooltip": true,
+            "config": {
+              "showLegend": false,
+              "style": {
+                "size": {
+                  "fixed": 14
+                },
+                "color": {
+                  "field": "vehicle_status",
+                  "fixed": "#30A46C"
+                },
+                "opacity": 1,
+                "symbol": {
+                  "mode": "fixed",
+                  "fixed": "img/icons/marker/circle.svg"
+                },
+                "text": {
+                  "field": "board_no",
+                  "mode": "field",
+                  "fixed": ""
+                },
+                "textConfig": {
+                  "fontSize": 13,
+                  "offsetX": 0,
+                  "offsetY": -20,
+                  "textAlign": "center",
+                  "textBaseline": "middle"
+                }
+              }
+            },
+            "location": {
+              "mode": "coords",
+              "latitude": "lat",
+              "longitude": "lon"
+            },
+            "filterData": {
+              "id": "byRefId",
+              "options": "A"
+            }
+          }
+        ]
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "НА_ЛІНІЇ": {
+                  "color": "#30A46C",
+                  "index": 0
+                },
+                "ДОПУЩЕНО": {
+                  "color": "#3E63DD",
+                  "index": 1
+                },
+                "ЗНЯТО_З_ЛІНІЇ": {
+                  "color": "#E5484D",
+                  "index": 2
+                },
+                "У_РЕМОНТІ": {
+                  "color": "#8E4EC6",
+                  "index": 3
+                },
+                "ГОТОВИЙ": {
+                  "color": "#FFB224",
+                  "index": 4
+                },
+                "НА_БАЗІ": {
+                  "color": "#8B8D98",
+                  "index": 5
+                },
+                "НЕ_ДОПУЩЕНО": {
+                  "color": "#F76B15",
+                  "index": 6
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "route_idx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#E5484D",
+                      "value": null
+                    },
+                    {
+                      "color": "#3E63DD",
+                      "value": 1
+                    },
+                    {
+                      "color": "#30A46C",
+                      "value": 2
+                    },
+                    {
+                      "color": "#F76B15",
+                      "value": 3
+                    },
+                    {
+                      "color": "#8E4EC6",
+                      "value": 4
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "Сьогодні по маршрутах: план / факт",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "lbp-postgres"
+      },
+      "gridPos": {
+        "x": 14,
+        "y": 4,
+        "w": 10,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "lbp-postgres"
+          },
+          "rawSql": "SELECT route_number AS \"Маршрут\", route_name AS \"Назва\", planned_day AS \"Рейсів за день\",\n       planned_by_now AS \"Мали виконати\", done AS \"Виконано\", done_pct_by_now AS \"%\"\nFROM v_m2_trips_today ORDER BY route_number",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "%"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 90
+                    },
+                    {
+                      "color": "green",
+                      "value": 97
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "Заміни автобусів",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "lbp-postgres"
+      },
+      "gridPos": {
+        "x": 14,
+        "y": 11,
+        "w": 10,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "lbp-postgres"
+          },
+          "rawSql": "SELECT signal_at AS \"Сигнал\", route_number AS \"Маршрут\", old_board AS \"Знято\", new_board AS \"Резерв\",\n       decision_sec AS \"Рішення, с\", eta_min AS \"Прогноз ORS, хв\", replacement_min AS \"Факт заміни, хв\"\nFROM v_m2_replacements WHERE $__timeFilter(signal_at) ORDER BY signal_at DESC",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Факт заміни, хв"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 15
+                    },
+                    {
+                      "color": "red",
+                      "value": 25
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 10,
+      "type": "barchart",
+      "title": "Рейси по днях: план і факт",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "lbp-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "lbp-postgres"
+          },
+          "rawSql": "SELECT to_char(work_date, 'DD.MM') AS \"День\", sum(planned) AS \"План\", sum(done) AS \"Виконано\", sum(missed) AS \"Не виконано\"\nFROM v_m2_trips_daily WHERE $__timeFilter(day_ts) GROUP BY work_date ORDER BY work_date",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "options": {
+        "xField": "День",
+        "stacking": "none",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "barWidth": 0.8,
+        "groupWidth": 0.75,
+        "showValue": "never",
+        "orientation": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "План"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8c8c8c"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Виконано"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Не виконано"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  }
+}

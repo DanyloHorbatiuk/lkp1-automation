@@ -1,6 +1,11 @@
 {
+  "updatedAt": "2026-11-26T16:24:52.503Z",
+  "createdAt": "2026-11-26T16:15:25.580Z",
   "id": "lbpM2Replace0000",
   "name": "M2 · Заміна автобуса",
+  "description": null,
+  "active": true,
+  "isArchived": false,
   "nodes": [
     {
       "parameters": {
@@ -50,8 +55,8 @@
       ],
       "credentials": {
         "postgres": {
-          "id": "lbpCredPostgres0",
-          "name": "LBP Postgres"
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
         }
       }
     },
@@ -99,7 +104,7 @@
       "typeVersion": 2,
       "position": [
         960,
-        -100
+        -96
       ]
     },
     {
@@ -121,15 +126,15 @@
       "typeVersion": 4.2,
       "position": [
         1200,
-        -100
+        -96
       ],
-      "onError": "continueRegularOutput",
       "credentials": {
         "httpHeaderAuth": {
-          "id": "lbpCredORS000000",
-          "name": "LBP OpenRouteService"
+          "id": "FZnt2xScgmy1f1me",
+          "name": "Header Auth account"
         }
-      }
+      },
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -141,7 +146,7 @@
       "typeVersion": 2,
       "position": [
         1440,
-        -100
+        -96
       ]
     },
     {
@@ -158,12 +163,12 @@
       "typeVersion": 2.6,
       "position": [
         1680,
-        -100
+        -96
       ],
       "credentials": {
         "postgres": {
-          "id": "lbpCredPostgres0",
-          "name": "LBP Postgres"
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
         }
       }
     },
@@ -177,7 +182,7 @@
       "typeVersion": 2,
       "position": [
         1920,
-        -100
+        -96
       ]
     },
     {
@@ -205,7 +210,7 @@
       "typeVersion": 1.2,
       "position": [
         2160,
-        -100
+        -96
       ]
     },
     {
@@ -218,7 +223,7 @@
       "typeVersion": 2,
       "position": [
         2400,
-        -100
+        -96
       ],
       "executeOnce": true
     },
@@ -239,7 +244,7 @@
       "typeVersion": 4.2,
       "position": [
         2640,
-        -100
+        -96
       ],
       "onError": "continueRegularOutput"
     },
@@ -255,7 +260,7 @@
       "typeVersion": 1.1,
       "position": [
         2880,
-        -100
+        -96
       ]
     },
     {
@@ -268,7 +273,7 @@
       "typeVersion": 2,
       "position": [
         960,
-        150
+        144
       ]
     },
     {
@@ -296,7 +301,7 @@
       "typeVersion": 1.2,
       "position": [
         1200,
-        150
+        144
       ]
     },
     {
@@ -311,7 +316,7 @@
       "typeVersion": 1.1,
       "position": [
         1440,
-        150
+        144
       ],
       "executeOnce": true
     }
@@ -461,16 +466,46 @@
       ]
     }
   },
-  "active": false,
   "settings": {
     "executionOrder": "v1",
     "callerPolicy": "workflowsFromSameOwner",
-    "timezone": "Europe/Kyiv"
+    "timezone": "Europe/Kyiv",
+    "binaryMode": "separate"
   },
-  "pinData": {},
-  "versionId": "f667272f-1cb8-5a0e-aaf9-1ae715c533ee",
+  "staticData": null,
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "tags": []
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "10f4ba35-6ec3-4128-8cc8-b10528b9e743",
+  "activeVersionId": "10f4ba35-6ec3-4128-8cc8-b10528b9e743",
+  "versionCounter": 3,
+  "triggerCount": 1,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-11-26T16:15:25.581Z",
+      "createdAt": "2026-11-26T16:15:25.581Z",
+      "role": "workflow:owner",
+      "workflowId": "lbpM2Replace0000",
+      "projectId": "KFpkZROlhtXybmUm",
+      "project": {
+        "updatedAt": "2026-11-19T21:47:12.049Z",
+        "createdAt": "2026-11-19T21:41:45.127Z",
+        "id": "KFpkZROlhtXybmUm",
+        "name": "lkp1 automation <lkp1.automation@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "725c8e78-76b8-4994-94a9-82ca816548b0"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": "Version 10f4ba35",
+    "description": ""
+  }
 }

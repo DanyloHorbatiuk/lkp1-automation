@@ -1,5 +1,11 @@
 {
+  "updatedAt": "2026-11-27T00:21:06.563Z",
+  "createdAt": "2026-11-24T21:24:40.895Z",
+  "id": "tBKe8rxFMwf8uFqe",
   "name": "M3 · Дії за критичністю",
+  "description": null,
+  "active": true,
+  "isArchived": false,
   "nodes": [
     {
       "parameters": {
@@ -17,7 +23,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT id AS mechanic_id, full_name AS mechanic_name, tg_chat_id AS mechanic_chat_id\nFROM staff\nWHERE role = 'mechanic' AND tg_chat_id IS NOT NULL\nLIMIT 1;",
+        "query": "SELECT COALESCE(\n  (SELECT tg_chat_id FROM staff WHERE role = 'mechanic' AND active AND tg_chat_id IS NOT NULL ORDER BY id LIMIT 1),\n  (SELECT tg_chat_id FROM staff WHERE role = 'dispatcher' AND active AND tg_chat_id IS NOT NULL ORDER BY id LIMIT 1),\n  (SELECT tg_chat_id FROM staff WHERE active AND tg_chat_id IS NOT NULL ORDER BY id LIMIT 1)\n) AS mechanic_chat_id;",
         "options": {}
       },
       "type": "n8n-nodes-base.postgres",
@@ -153,7 +159,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO vehicle_events (vehicle_id, module, type, payload)\nVALUES ($1::int, 'm3', 'VEHICLE_PULLED', $2::jsonb);",
+        "query": "INSERT INTO vehicle_events (vehicle_id, module, type, payload)\nVALUES ($1::int, 'm3', 'PULLED', $2::jsonb);",
         "options": {
           "queryReplacement": "={{   [     $('When Executed by Another Workflow').first().json.vehicle_id,     JSON.stringify({       ticket_id: $('When Executed by Another Workflow').first().json.ticket_id,       node: $('When Executed by Another Workflow').first().json.node,       safety_override: $('When Executed by Another Workflow').first().json.safety_override     })   ] }}"
         }
@@ -232,7 +238,8 @@
           "id": "f79wudc0PDCPp5m5",
           "name": "Telegram account"
         }
-      }
+      },
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -274,7 +281,8 @@
           "id": "f79wudc0PDCPp5m5",
           "name": "Telegram account"
         }
-      }
+      },
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -395,7 +403,6 @@
       "name": "Pass Ticket Data Night"
     }
   ],
-  "pinData": {},
   "connections": {
     "When Executed by Another Workflow": {
       "main": [
@@ -555,17 +562,44 @@
       ]
     }
   },
-  "active": true,
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "3dbfd322-7870-48aa-85b9-8432d1df504d",
+  "staticData": null,
   "meta": {
-    "templateCredsSetupCompleted": true,
-    "instanceId": "aac10a3c2e917ca2a4591e324a3dd6f41d02c4258bef58f0a552c02c637bc771"
+    "templateCredsSetupCompleted": true
   },
   "nodeGroups": [],
-  "id": "tBKe8rxFMwf8uFqe",
-  "tags": []
+  "pinData": {},
+  "versionId": "2f903730-c0a2-490f-bcda-089ff7d32e69",
+  "activeVersionId": "2f903730-c0a2-490f-bcda-089ff7d32e69",
+  "versionCounter": 162,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-11-24T21:24:40.901Z",
+      "createdAt": "2026-11-24T21:24:40.901Z",
+      "role": "workflow:owner",
+      "workflowId": "tBKe8rxFMwf8uFqe",
+      "projectId": "KFpkZROlhtXybmUm",
+      "project": {
+        "updatedAt": "2026-11-19T21:47:12.049Z",
+        "createdAt": "2026-11-19T21:41:45.127Z",
+        "id": "KFpkZROlhtXybmUm",
+        "name": "lkp1 automation <lkp1.automation@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "725c8e78-76b8-4994-94a9-82ca816548b0"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": "Version 2f903730",
+    "description": ""
+  }
 }

@@ -1,6 +1,11 @@
 {
+  "updatedAt": "2026-11-26T23:57:27.527Z",
+  "createdAt": "2026-11-26T23:49:28.870Z",
   "id": "lbpTgSendPass000",
   "name": "00 · TG Send · пасажири",
+  "description": null,
+  "active": true,
+  "isArchived": false,
   "nodes": [
     {
       "parameters": {
@@ -24,7 +29,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        120,
+        128,
         0
       ]
     },
@@ -263,12 +268,10 @@
     },
     {
       "parameters": {
-        "resource": "message",
         "operation": "sendLocation",
         "chatId": "={{ $json.body.chat_id }}",
         "latitude": "={{ $json.body.latitude }}",
         "longitude": "={{ $json.body.longitude }}",
-        "replyMarkup": "none",
         "additionalFields": {}
       },
       "id": "c2d0f969-5052-59e3-8d49-cab0dace6d3a",
@@ -276,24 +279,22 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        600,
+        608,
         -400
       ],
+      "webhookId": "f0f31d49-bc0d-43e0-8d0f-d3b74a1439b9",
       "credentials": {
         "telegramApi": {
-          "id": "lbpCredTgPass000",
-          "name": "LBP Telegram (бот пасажирів)"
+          "id": "aDQIjk20Qbut1nTV",
+          "name": "Telegram (Passenger Bot)"
         }
       },
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "resource": "message",
-        "operation": "sendMessage",
         "chatId": "={{ $json.body.chat_id }}",
         "text": "={{ String($json.body.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
-        "replyMarkup": "none",
         "additionalFields": {
           "appendAttribution": false,
           "disable_web_page_preview": true,
@@ -305,13 +306,14 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        600,
-        -280
+        608,
+        -272
       ],
+      "webhookId": "b14e2658-6f90-45b9-832d-23b03ad8aa54",
       "credentials": {
         "telegramApi": {
-          "id": "lbpCredTgPass000",
-          "name": "LBP Telegram (бот пасажирів)"
+          "id": "aDQIjk20Qbut1nTV",
+          "name": "Telegram (Passenger Bot)"
         }
       },
       "onError": "continueRegularOutput"
@@ -319,11 +321,10 @@
     {
       "parameters": {
         "resource": "callback",
-        "operation": "answerQuery",
         "queryId": "={{ $json.body.callback_query_id }}",
         "additionalFields": {
-          "text": "={{ $json.body.text || '' }}",
-          "show_alert": "={{ !!$json.body.show_alert }}"
+          "show_alert": "={{ !!$json.body.show_alert }}",
+          "text": "={{ $json.body.text || '' }}"
         }
       },
       "id": "49406e40-e141-5e14-8ea2-94d900f7ef2c",
@@ -331,26 +332,24 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        600,
+        608,
         -160
       ],
+      "webhookId": "b9483ffe-d0f6-4d42-af69-175a991c8799",
       "credentials": {
         "telegramApi": {
-          "id": "lbpCredTgPass000",
-          "name": "LBP Telegram (бот пасажирів)"
+          "id": "aDQIjk20Qbut1nTV",
+          "name": "Telegram (Passenger Bot)"
         }
       },
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "resource": "message",
         "operation": "editMessageText",
-        "messageType": "message",
         "chatId": "={{ $json.body.chat_id }}",
         "messageId": "={{ $json.body.message_id }}",
         "text": "={{ $json.body.text }}",
-        "replyMarkup": "none",
         "additionalFields": {
           "disable_web_page_preview": true
         }
@@ -360,21 +359,20 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        600,
-        -40
+        608,
+        -32
       ],
+      "webhookId": "612810d1-c96f-4335-bac9-d863742f3c22",
       "credentials": {
         "telegramApi": {
-          "id": "lbpCredTgPass000",
-          "name": "LBP Telegram (бот пасажирів)"
+          "id": "aDQIjk20Qbut1nTV",
+          "name": "Telegram (Passenger Bot)"
         }
       },
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "resource": "message",
-        "operation": "sendMessage",
         "chatId": "={{ $json.body.chat_id }}",
         "text": "={{ String($json.body.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
         "replyMarkup": "inlineKeyboard",
@@ -405,21 +403,20 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        600,
+        608,
         80
       ],
+      "webhookId": "811588d8-69db-4e3d-a142-5eafa10039c7",
       "credentials": {
         "telegramApi": {
-          "id": "lbpCredTgPass000",
-          "name": "LBP Telegram (бот пасажирів)"
+          "id": "aDQIjk20Qbut1nTV",
+          "name": "Telegram (Passenger Bot)"
         }
       },
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "resource": "message",
-        "operation": "sendMessage",
         "chatId": "={{ $json.body.chat_id }}",
         "text": "={{ String($json.body.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
         "replyMarkup": "inlineKeyboard",
@@ -456,21 +453,20 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        600,
-        200
+        608,
+        208
       ],
+      "webhookId": "4e224b03-5d89-4f67-a52a-30d84039114b",
       "credentials": {
         "telegramApi": {
-          "id": "lbpCredTgPass000",
-          "name": "LBP Telegram (бот пасажирів)"
+          "id": "aDQIjk20Qbut1nTV",
+          "name": "Telegram (Passenger Bot)"
         }
       },
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "resource": "message",
-        "operation": "sendMessage",
         "chatId": "={{ $json.body.chat_id }}",
         "text": "={{ String($json.body.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
         "replyMarkup": "inlineKeyboard",
@@ -513,21 +509,20 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        600,
+        608,
         320
       ],
+      "webhookId": "3103dba3-a580-41b2-939e-21def6ad4c87",
       "credentials": {
         "telegramApi": {
-          "id": "lbpCredTgPass000",
-          "name": "LBP Telegram (бот пасажирів)"
+          "id": "aDQIjk20Qbut1nTV",
+          "name": "Telegram (Passenger Bot)"
         }
       },
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "resource": "message",
-        "operation": "sendMessage",
         "chatId": "={{ $json.body.chat_id }}",
         "text": "={{ String($json.body.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
         "replyMarkup": "inlineKeyboard",
@@ -582,21 +577,20 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        600,
-        440
+        608,
+        448
       ],
+      "webhookId": "66862a28-fac8-410a-8429-da1615132e65",
       "credentials": {
         "telegramApi": {
-          "id": "lbpCredTgPass000",
-          "name": "LBP Telegram (бот пасажирів)"
+          "id": "aDQIjk20Qbut1nTV",
+          "name": "Telegram (Passenger Bot)"
         }
       },
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "resource": "message",
-        "operation": "sendMessage",
         "chatId": "={{ $json.body.chat_id }}",
         "text": "={{ String($json.body.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
         "replyMarkup": "inlineKeyboard",
@@ -639,13 +633,14 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        600,
+        608,
         560
       ],
+      "webhookId": "f6b23317-eb66-4a6a-9294-7cc0b9d2c22b",
       "credentials": {
         "telegramApi": {
-          "id": "lbpCredTgPass000",
-          "name": "LBP Telegram (бот пасажирів)"
+          "id": "aDQIjk20Qbut1nTV",
+          "name": "Telegram (Passenger Bot)"
         }
       },
       "onError": "continueRegularOutput"
@@ -742,16 +737,46 @@
       ]
     }
   },
-  "active": false,
   "settings": {
     "executionOrder": "v1",
     "callerPolicy": "workflowsFromSameOwner",
-    "timezone": "Europe/Kyiv"
+    "timezone": "Europe/Kyiv",
+    "binaryMode": "separate"
   },
-  "pinData": {},
-  "versionId": "3a41bfcf-2d85-53ea-9b55-d08bf7dc111a",
+  "staticData": null,
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "tags": []
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "39f99359-148e-4839-856c-56aad6d53b19",
+  "activeVersionId": "39f99359-148e-4839-856c-56aad6d53b19",
+  "versionCounter": 5,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-11-26T23:49:28.872Z",
+      "createdAt": "2026-11-26T23:49:28.872Z",
+      "role": "workflow:owner",
+      "workflowId": "lbpTgSendPass000",
+      "projectId": "KFpkZROlhtXybmUm",
+      "project": {
+        "updatedAt": "2026-11-19T21:47:12.049Z",
+        "createdAt": "2026-11-19T21:41:45.127Z",
+        "id": "KFpkZROlhtXybmUm",
+        "name": "lkp1 automation <lkp1.automation@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "725c8e78-76b8-4994-94a9-82ca816548b0"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": "Version 39f99359",
+    "description": ""
+  }
 }

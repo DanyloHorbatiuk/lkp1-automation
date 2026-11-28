@@ -1,5 +1,11 @@
 {
+  "updatedAt": "2026-11-27T00:09:18.703Z",
+  "createdAt": "2026-11-19T22:11:06.850Z",
+  "id": "5nh9xNkuGBW08KnW",
   "name": "M3 · Прескринінг",
+  "description": null,
+  "active": true,
+  "isArchived": false,
   "nodes": [
     {
       "parameters": {
@@ -33,7 +39,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const item = $input.first().json;\nconst body = item.body ?? item; // Webhook кладе JSON у .body, Execute Workflow — напряму\n\nconst allowedSources = ['driver', 'passenger', 'inspection', 'planned_to'];\nconst rawSource = String(body.source || (body.chat_id ? 'driver' : 'passenger')).toLowerCase();\nconst source = allowedSources.includes(rawSource) ? rawSource : 'passenger';\n\nconst chatIdRaw = body.reporter_chat_id ?? body.chat_id ?? null;\n\nreturn [{\n  json: {\n    source,\n    chat_id: chatIdRaw ? Number(chatIdRaw) : null,\n    vehicle_id: body.vehicle_id ? Number(body.vehicle_id) : null,\n    board_no: body.board_no ? String(body.board_no) : null,\n    text: body.text || body.description || body.caption || '',\n    voice_file_id: body.voice_file_id || null,\n    photo_file_id: body.photo_file_id || null,\n    photo_url: body.photo_url || null,\n    input_mode: body.voice_file_id ? 'voice' : (body.photo_file_id ? 'photo' : 'text'),\n    from_webhook: Boolean(item.body)\n  }\n}];"
+        "jsCode": "const item = $input.first().json;\nconst body = item.body ?? item; // Webhook кладе JSON у .body, Execute Workflow — напряму\n\nconst allowedSources = ['driver', 'passenger', 'inspection', 'planned_to'];\nconst rawSource = String(body.source || (body.chat_id ? 'driver' : 'passenger')).toLowerCase();\nconst source = allowedSources.includes(rawSource) ? rawSource : 'passenger';\n\nconst chatIdRaw = body.reporter_chat_id ?? body.chat_id ?? null;\nconst voiceFileId = source === 'passenger' ? null : (body.voice_file_id || null);\nconst photoFileId = source === 'passenger' ? null : (body.photo_file_id || null);\n\nreturn [{\n  json: {\n    source,\n    chat_id: chatIdRaw ? Number(chatIdRaw) : null,\n    vehicle_id: body.vehicle_id ? Number(body.vehicle_id) : null,\n    board_no: body.board_no ? String(body.board_no) : null,\n    text: body.text || body.description || body.caption || '',\n    voice_file_id: voiceFileId,\n    photo_file_id: photoFileId,\n    photo_url: body.photo_url || null,\n    input_mode: voiceFileId ? 'voice' : (photoFileId ? 'photo' : 'text'),\n    from_webhook: Boolean(item.body)\n  }\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -516,7 +522,6 @@
       "name": "Run Severity Actions"
     }
   ],
-  "pinData": {},
   "connections": {
     "When Executed by Another Workflow": {
       "main": [
@@ -775,17 +780,44 @@
       ]
     }
   },
-  "active": true,
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "9d800756-4634-4dd4-a55d-659dde0efdaa",
+  "staticData": null,
   "meta": {
-    "templateCredsSetupCompleted": true,
-    "instanceId": "aac10a3c2e917ca2a4591e324a3dd6f41d02c4258bef58f0a552c02c637bc771"
+    "templateCredsSetupCompleted": true
   },
   "nodeGroups": [],
-  "id": "5nh9xNkuGBW08KnW",
-  "tags": []
+  "pinData": {},
+  "versionId": "c331db7b-2dc7-43d0-9fea-8b69c8d77449",
+  "activeVersionId": "c331db7b-2dc7-43d0-9fea-8b69c8d77449",
+  "versionCounter": 202,
+  "triggerCount": 1,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-11-19T22:11:06.854Z",
+      "createdAt": "2026-11-19T22:11:06.854Z",
+      "role": "workflow:owner",
+      "workflowId": "5nh9xNkuGBW08KnW",
+      "projectId": "KFpkZROlhtXybmUm",
+      "project": {
+        "updatedAt": "2026-11-19T21:47:12.049Z",
+        "createdAt": "2026-11-19T21:41:45.127Z",
+        "id": "KFpkZROlhtXybmUm",
+        "name": "lkp1 automation <lkp1.automation@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "725c8e78-76b8-4994-94a9-82ca816548b0"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": "Version c331db7b",
+    "description": ""
+  }
 }

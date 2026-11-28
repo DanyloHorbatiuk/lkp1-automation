@@ -1,0 +1,351 @@
+{
+  "uid": "lbp-m1",
+  "title": "М1 · Випуск на лінію та пальне",
+  "tags": [
+    "M1",
+    "lbp"
+  ],
+  "timezone": "Europe/Kyiv",
+  "refresh": "30s",
+  "time": {
+    "from": "now-14d",
+    "to": "now"
+  },
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "panels": [
+    {
+      "id": 1,
+      "type": "piechart",
+      "title": "Готовність автопарку за статусами",
+      "description": "",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "lbp-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 10,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "lbp-postgres"
+          },
+          "rawSql": "SELECT status AS \"Статус\", COUNT(*)::int AS \"Кількість\"\nFROM vehicles\nGROUP BY status\nORDER BY COUNT(*) DESC;",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "values": [
+            "value",
+            "percent"
+          ]
+        },
+        "pieType": "donut",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true
+        },
+        "sort": "desc",
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Динаміка пробігу та допусків (14 днів)",
+      "description": "",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "lbp-postgres"
+      },
+      "gridPos": {
+        "x": 10,
+        "y": 0,
+        "w": 14,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "lbp-postgres"
+          },
+          "rawSql": "SELECT\n  date_trunc('day', started_at AT TIME ZONE 'Europe/Kyiv') AS \"time\",\n  COALESCE(SUM(GREATEST(COALESCE(odometer_end, odometer_start) - odometer_start, 0)), 0)::int AS \"Пробіг, км\",\n  COUNT(*) FILTER (WHERE admitted = true)::int AS \"Допущено змін\"\nFROM shifts\nWHERE started_at >= now() - interval '14 days'\nGROUP BY 1\nORDER BY 1;",
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "options": {
+        "annotations": {
+          "clustering": -1,
+          "multiLane": false
+        },
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": 0,
+                "color": "green"
+              },
+              {
+                "value": 80,
+                "color": "red"
+              }
+            ]
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "bars",
+            "fillOpacity": 70,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "scope": "series",
+              "options": "Допущено змін"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "always"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.axisSoftMin",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "Витрата пального проти норми (30 днів)",
+      "description": "",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "lbp-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "lbp-postgres"
+          },
+          "rawSql": "WITH dist AS (\n  SELECT vehicle_id, SUM(odometer_end - odometer_start) AS km\n  FROM shifts\n  WHERE ended_at IS NOT NULL AND admitted = true AND odometer_end > odometer_start\n    AND started_at >= now() - interval '30 days'\n  GROUP BY vehicle_id\n),\nfuel AS (\n  SELECT vehicle_id, SUM(liters) AS liters, SUM(total_uah) AS uah\n  FROM fuel_receipts\n  WHERE COALESCE(receipt_at, now()) >= now() - interval '30 days'\n  GROUP BY vehicle_id\n)\nSELECT\n  v.board_no AS \"Борт №\",\n  vm.name AS \"Модель\",\n  d.km::int AS \"Пробіг, км\",\n  ROUND(f.liters, 1) AS \"Пальне, л\",\n  vm.fuel_norm_l100 AS \"Норма, л/100км\",\n  ROUND((f.liters / NULLIF(d.km, 0)) * 100, 1) AS \"Факт, л/100км\",\n  ROUND((((f.liters / NULLIF(d.km, 0)) * 100 - vm.fuel_norm_l100) / vm.fuel_norm_l100) * 100, 1) AS \"Відхилення, %\"\nFROM vehicles v\nJOIN vehicle_models vm ON vm.id = v.model_id\nJOIN dist d ON d.vehicle_id = v.id\nJOIN fuel f ON f.vehicle_id = v.id\nWHERE d.km > 0\nORDER BY \"Відхилення, %\" DESC;",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": 0,
+                "color": "green"
+              },
+              {
+                "value": 80,
+                "color": "red"
+              }
+            ]
+          },
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "table",
+      "title": "Статистика по водіях",
+      "description": "",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "lbp-postgres"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "lbp-postgres"
+          },
+          "rawSql": "SELECT\n  s.full_name AS \"Водій\",\n  COUNT(sh.id)::int AS \"Всього змін\",\n  COUNT(sh.id) FILTER (WHERE sh.admitted = true)::int AS \"Допущено\",\n  COUNT(sh.id) FILTER (WHERE sh.admitted = false)::int AS \"Відмов допуску\",\n  COALESCE(SUM(GREATEST(COALESCE(sh.odometer_end, sh.odometer_start) - sh.odometer_start, 0)), 0)::int AS \"Пробіг, км\"\nFROM staff s\nLEFT JOIN shifts sh ON sh.driver_id = s.id\nWHERE s.role = 'driver' AND s.active = true\nGROUP BY s.id, s.full_name\nORDER BY \"Пробіг, км\" DESC;",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": 0,
+                "color": "green"
+              },
+              {
+                "value": 80,
+                "color": "red"
+              }
+            ]
+          },
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          }
+        },
+        "overrides": []
+      }
+    }
+  ],
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  }
+}

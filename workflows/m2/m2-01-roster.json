@@ -1,6 +1,11 @@
 {
+  "updatedAt": "2026-11-26T16:27:37.321Z",
+  "createdAt": "2026-11-26T16:15:25.562Z",
   "id": "lbpM2Roster00000",
   "name": "M2 · Наряд на завтра",
+  "description": null,
+  "active": false,
+  "isArchived": false,
   "nodes": [
     {
       "parameters": {
@@ -19,7 +24,7 @@
       "typeVersion": 1.2,
       "position": [
         0,
-        -100
+        -96
       ]
     },
     {
@@ -35,7 +40,7 @@
       "typeVersion": 2,
       "position": [
         0,
-        100
+        96
       ],
       "webhookId": "05d4f8ad-5924-59a3-b15d-14ff3cd1a2c0"
     },
@@ -70,8 +75,8 @@
       ],
       "credentials": {
         "postgres": {
-          "id": "lbpCredPostgres0",
-          "name": "LBP Postgres"
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
         }
       }
     },
@@ -194,16 +199,46 @@
       ]
     }
   },
-  "active": false,
   "settings": {
     "executionOrder": "v1",
     "callerPolicy": "workflowsFromSameOwner",
-    "timezone": "Europe/Kyiv"
+    "timezone": "Europe/Kyiv",
+    "binaryMode": "separate"
   },
-  "pinData": {},
-  "versionId": "90e111e9-7bed-5a0b-8d78-2b38c4136bed",
+  "staticData": null,
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "tags": []
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "47e23ece-3271-4afb-acfb-272db109d1d5",
+  "activeVersionId": null,
+  "versionCounter": 2,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-11-26T16:15:25.564Z",
+      "createdAt": "2026-11-26T16:15:25.564Z",
+      "role": "workflow:owner",
+      "workflowId": "lbpM2Roster00000",
+      "projectId": "KFpkZROlhtXybmUm",
+      "project": {
+        "updatedAt": "2026-11-19T21:47:12.049Z",
+        "createdAt": "2026-11-19T21:41:45.127Z",
+        "id": "KFpkZROlhtXybmUm",
+        "name": "lkp1 automation <lkp1.automation@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "725c8e78-76b8-4994-94a9-82ca816548b0"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": null,
+    "description": null
+  }
 }

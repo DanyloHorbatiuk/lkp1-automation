@@ -1,6 +1,11 @@
 {
+  "updatedAt": "2026-11-26T16:21:13.318Z",
+  "createdAt": "2026-11-26T16:15:25.586Z",
   "id": "lbpM2SimPos00000",
   "name": "M2 · Симулятор (прийом позицій)",
+  "description": null,
+  "active": true,
+  "isArchived": false,
   "nodes": [
     {
       "parameters": {
@@ -78,7 +83,6 @@
     },
     {
       "parameters": {
-        "httpMethod": "GET",
         "path": "m2/sim-fleet",
         "responseMode": "responseNode",
         "options": {}
@@ -89,7 +93,7 @@
       "typeVersion": 2,
       "position": [
         0,
-        250
+        256
       ],
       "webhookId": "8f156598-ab34-586f-b4d1-c0143fdfdcb7"
     },
@@ -105,12 +109,12 @@
       "typeVersion": 2.6,
       "position": [
         240,
-        250
+        256
       ],
       "credentials": {
         "postgres": {
-          "id": "lbpCredPostgres0",
-          "name": "LBP Postgres"
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
         }
       }
     },
@@ -126,7 +130,7 @@
       "typeVersion": 1.1,
       "position": [
         480,
-        250
+        256
       ]
     }
   ],
@@ -181,16 +185,46 @@
       ]
     }
   },
-  "active": false,
   "settings": {
     "executionOrder": "v1",
     "callerPolicy": "workflowsFromSameOwner",
-    "timezone": "Europe/Kyiv"
+    "timezone": "Europe/Kyiv",
+    "binaryMode": "separate"
   },
-  "pinData": {},
-  "versionId": "7989db1f-e86d-5656-9e28-0950a2a7a4e8",
+  "staticData": null,
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "tags": []
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "13c0dbf8-02b1-4e0d-9db3-d48a8b74f1f5",
+  "activeVersionId": "13c0dbf8-02b1-4e0d-9db3-d48a8b74f1f5",
+  "versionCounter": 2,
+  "triggerCount": 2,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-11-26T16:15:25.587Z",
+      "createdAt": "2026-11-26T16:15:25.587Z",
+      "role": "workflow:owner",
+      "workflowId": "lbpM2SimPos00000",
+      "projectId": "KFpkZROlhtXybmUm",
+      "project": {
+        "updatedAt": "2026-11-19T21:47:12.049Z",
+        "createdAt": "2026-11-19T21:41:45.127Z",
+        "id": "KFpkZROlhtXybmUm",
+        "name": "lkp1 automation <lkp1.automation@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "725c8e78-76b8-4994-94a9-82ca816548b0"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": "Version 13c0dbf8",
+    "description": ""
+  }
 }

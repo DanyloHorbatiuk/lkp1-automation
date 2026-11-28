@@ -1,0 +1,422 @@
+{
+  "updatedAt": "2026-11-26T22:42:59.877Z",
+  "createdAt": "2026-11-26T16:33:57.348Z",
+  "id": "DAnpPQCQYM7Oet5N",
+  "name": "M3 · Вхід",
+  "description": null,
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "b9feb82c-2c5e-4715-8857-66e30a33766f",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "jsCode": "const p = $input.first().json;\nconst cb = p.callback || null;\nconst cbData = cb?.data || '';\nconst cmd = p.command || '';\nconst text = p.text || p.photo?.caption || '';\nconst state = p.state || {};\n\nlet target = 'prescreening';\nlet mappedText = text;\n\nif (cbData === 'm3:new' || cmd === '/problem') {\n  target = 'prompt_defect';\n} else if (\n  cbData.startsWith('m3:') ||\n  ['/repairs', '/mechanic', '/tickets', '/cancel'].includes(cmd) ||\n  /^\\/t_\\d+$/.test(cmd) ||\n  state.module === 'm3'\n) {\n  target = 'mechanic';\n  if (cmd === '/repairs') mappedText = '/mechanic';\n}\n\nreturn [{\n  json: {\n    target,\n    source: 'driver',\n    chat_id: p.chat_id,\n    text: mappedText,\n    voice_file_id: p.voice?.file_id || null,\n    photo_file_id: p.photo?.file_id || null,\n    callback_data: cbData,\n    callback_query_id: cb?.id || null,\n    state_step: state.step || null,\n    state_context: state.context || {}\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "f86dbb52-4ccd-4096-b2ef-9f1b5214fdec",
+      "name": "Adapt Router Payload"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.target }}",
+                    "rightValue": "mechanic",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "80257f83-34ca-44b7-811d-38b0c4e91dcc"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "mechanic"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "840999ce-a1bd-4fd9-a6c4-e01e02a89ce3",
+                    "leftValue": "={{ $json.target }}",
+                    "rightValue": "prescreening",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "prescreening"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "4dbeb4df-577f-41cd-9b70-0cb5c582f8d1",
+                    "leftValue": "={{ $json.target }}",
+                    "rightValue": "prompt_defect",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "prompt_defect"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        448,
+        -16
+      ],
+      "id": "40560399-12bd-4992-a5c5-16962398e53b",
+      "name": "By Target"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "nUBcGC2YgLsOm2lF",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/nUBcGC2YgLsOm2lF",
+          "cachedResultName": "M3 · Меню механіка"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        720,
+        -208
+      ],
+      "id": "d2f9e120-c0df-4efa-b684-b736cc723c14",
+      "name": "Call 'M3 · Меню механіка'"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "5nh9xNkuGBW08KnW",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/5nh9xNkuGBW08KnW",
+          "cachedResultName": "M3 · Прескринінг"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        720,
+        0
+      ],
+      "id": "d0695322-72db-4765-8ce1-c86962800f1e",
+      "name": "Call 'M3 · Прескринінг'"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "b0256811-733c-4236-8afa-04f6f2ab1ac9",
+              "leftValue": "={{ Boolean($json.callback_query_id) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        720,
+        208
+      ],
+      "id": "a06539f1-1c02-4a1b-bce3-d4528b5df233",
+      "name": "Has Callback?"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Adapt Router Payload').first().json.chat_id }}",
+        "text": "={{\n`Заявку <b>#${$json.ticket_id ?? '—'}</b> створено\\n` +\n`🚌 Автобус: <b>№${$json.board_no ?? '—'}</b>\\n` +\n`🔧 Вузол: <b>${$json.node ?? '—'}</b>\\n` +\n`⚠️ Критичність: <b>${$json.severity ?? '—'}</b>` +\n($json.safety_override ? `\\n🛡 <i>Спрацювало страхувальне правило безпеки</i>` : '') +\n`\\n⏱ Орієнтовний час: <b>${$json.est_hours ?? '—'} год</b>\\n\\n` +\n`📝 <b>Розшифровка ШІ:</b>\\n${$json.ai_result?.transcript ?? '—'}\\n\\n` +\n`🔍 <b>Імовірні причини:</b>\\n${($json.ai_result?.probable_causes || []).map(c => '• ' + c).join('\\n') || '—'}\\n\\n` +\n`🔩 <b>Запчастини:</b> ${($json.ai_result?.suggested_parts || []).join(', ') || 'не потрібні'}\\n\\n` +\n`💬 <b>Повідомлення водію:</b>\\n${$json.driver_message ?? '—'}`\n}}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        944,
+        0
+      ],
+      "id": "e218482d-b29c-41fe-9af9-9d17db001488",
+      "name": "Reply Driver",
+      "webhookId": "ab976229-21df-4de4-9820-1fd0fcf1d8bb",
+      "credentials": {
+        "telegramApi": {
+          "id": "f79wudc0PDCPp5m5",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "callback",
+        "queryId": "={{ $json.callback_query_id }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        944,
+        192
+      ],
+      "id": "92eb351e-f41f-4613-aebb-488f9f18fc20",
+      "name": "Answer Callback",
+      "webhookId": "88bd30f3-ed06-4dc1-b703-521fda479884",
+      "credentials": {
+        "telegramApi": {
+          "id": "f79wudc0PDCPp5m5",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Adapt Router Payload').first().json.chat_id }}",
+        "text": "🛠 Опишіть несправність голосом, текстом або надішліть фото — я одразу передам заявку в ремзону.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1136,
+        192
+      ],
+      "id": "cb3dddd7-f482-4a6a-8d92-e123a87e6ee2",
+      "name": "Ask Defect",
+      "webhookId": "db0ad570-e7c8-4bc2-ae79-12f9d9b8a372",
+      "credentials": {
+        "telegramApi": {
+          "id": "f79wudc0PDCPp5m5",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Adapt Router Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Adapt Router Payload": {
+      "main": [
+        [
+          {
+            "node": "By Target",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "By Target": {
+      "main": [
+        [
+          {
+            "node": "Call 'M3 · Меню механіка'",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Call 'M3 · Прескринінг'",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Has Callback?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'M3 · Прескринінг'": {
+      "main": [
+        [
+          {
+            "node": "Reply Driver",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Callback?": {
+      "main": [
+        [
+          {
+            "node": "Answer Callback",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ask Defect",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer Callback": {
+      "main": [
+        [
+          {
+            "node": "Ask Defect",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "0e3c4351-54fa-4d25-a97e-746a17d8580a",
+  "activeVersionId": "0e3c4351-54fa-4d25-a97e-746a17d8580a",
+  "versionCounter": 52,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-11-26T16:33:57.353Z",
+      "createdAt": "2026-11-26T16:33:57.353Z",
+      "role": "workflow:owner",
+      "workflowId": "DAnpPQCQYM7Oet5N",
+      "projectId": "KFpkZROlhtXybmUm",
+      "project": {
+        "updatedAt": "2026-11-19T21:47:12.049Z",
+        "createdAt": "2026-11-19T21:41:45.127Z",
+        "id": "KFpkZROlhtXybmUm",
+        "name": "lkp1 automation <lkp1.automation@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "725c8e78-76b8-4994-94a9-82ca816548b0"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": "Version 0e3c4351",
+    "description": ""
+  }
+}

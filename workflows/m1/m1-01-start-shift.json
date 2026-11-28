@@ -1,6 +1,11 @@
 {
+  "updatedAt": "2026-11-27T00:48:55.514Z",
+  "createdAt": "2026-11-27T00:44:30.037Z",
   "id": "lbpM1StartShift0",
   "name": "M1 · Почати зміну",
+  "description": null,
+  "active": true,
+  "isArchived": false,
   "nodes": [
     {
       "parameters": {
@@ -10,7 +15,10 @@
       "name": "Виклик з іншого workflow",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.1,
-      "position": [0, 0]
+      "position": [
+        0,
+        0
+      ]
     },
     {
       "parameters": {
@@ -24,11 +32,14 @@
       "name": "Отримати дані зміни",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
-      "position": [240, 0],
+      "position": [
+        240,
+        0
+      ],
       "credentials": {
         "postgres": {
-          "id": "lbpCredPostgres0",
-          "name": "LBP Postgres"
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
         }
       }
     },
@@ -40,18 +51,29 @@
       "name": "Чи є фото приладки",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [480, 0]
+      "position": [
+        480,
+        0
+      ]
     },
     {
       "parameters": {
         "conditions": {
-          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
           "conditions": [
             {
               "id": "cond-dash-photo",
               "leftValue": "={{ $json.has_dash_photo }}",
               "rightValue": true,
-              "operator": { "type": "boolean", "operation": "equals" }
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
             }
           ],
           "combinator": "and"
@@ -62,23 +84,30 @@
       "name": "Фото чи діалог",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [720, 0]
+      "position": [
+        720,
+        0
+      ]
     },
     {
       "parameters": {
         "resource": "file",
-        "operation": "get",
-        "fileId": "={{ $json.photo_file_id }}"
+        "fileId": "={{ $json.photo_file_id }}",
+        "additionalFields": {}
       },
       "id": "m1-ss-tg-file",
       "name": "Завантажити фото з TG",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
-      "position": [960, -180],
+      "position": [
+        960,
+        -176
+      ],
+      "webhookId": "d7bc4184-5313-4c5a-9b46-b7c084a7b3af",
       "credentials": {
         "telegramApi": {
-          "id": "lbpCredTgStaff00",
-          "name": "LBP Telegram (бот персоналу)"
+          "id": "f79wudc0PDCPp5m5",
+          "name": "Telegram account"
         }
       },
       "onError": "continueRegularOutput"
@@ -91,7 +120,10 @@
       "name": "Підготувати запит Gemini",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1200, -180]
+      "position": [
+        1200,
+        -176
+      ]
     },
     {
       "parameters": {
@@ -110,11 +142,14 @@
       "name": "Gemini Vision (приладка)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1440, -180],
+      "position": [
+        1440,
+        -176
+      ],
       "credentials": {
         "googlePalmApi": {
-          "id": "lbpCredGeminiM10",
-          "name": "LBP Gemini M1"
+          "id": "SD9RNvCTSJTaI0Js",
+          "name": "Google Gemini(PaLM) Api account"
         }
       },
       "onError": "continueRegularOutput"
@@ -127,7 +162,10 @@
       "name": "Розібрати відповідь Gemini",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1680, -180]
+      "position": [
+        1680,
+        -176
+      ]
     },
     {
       "parameters": {
@@ -137,7 +175,10 @@
       "name": "Без фото",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1200, 140]
+      "position": [
+        1200,
+        144
+      ]
     },
     {
       "parameters": {
@@ -147,7 +188,10 @@
       "name": "Логіка огляду і допуску",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1960, 0]
+      "position": [
+        1968,
+        0
+      ]
     },
     {
       "parameters": {
@@ -161,11 +205,14 @@
       "name": "Записати огляд і допуск у БД",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
-      "position": [2220, 0],
+      "position": [
+        2224,
+        0
+      ],
       "credentials": {
         "postgres": {
-          "id": "lbpCredPostgres0",
-          "name": "LBP Postgres"
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
         }
       }
     },
@@ -177,7 +224,10 @@
       "name": "Розгорнути повідомлення",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [2480, -100]
+      "position": [
+        2480,
+        -96
+      ]
     },
     {
       "parameters": {
@@ -202,7 +252,10 @@
       "name": "Telegram: надіслати",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
-      "position": [2740, -100]
+      "position": [
+        2736,
+        -96
+      ]
     },
     {
       "parameters": {
@@ -212,7 +265,10 @@
       "name": "Розгорнути дефекти для М3",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [2480, 140]
+      "position": [
+        2480,
+        144
+      ]
     },
     {
       "parameters": {
@@ -222,68 +278,215 @@
         "specifyBody": "json",
         "jsonBody": "={{ $json }}",
         "options": {
-          "timeout": 10000
+          "timeout": 25000
         }
       },
       "id": "m1-ss-call-m3",
       "name": "Надіслати дефект у М3",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [2740, 140],
+      "position": [
+        2736,
+        144
+      ],
       "onError": "continueRegularOutput"
     }
   ],
   "connections": {
     "Виклик з іншого workflow": {
-      "main": [[{ "node": "Отримати дані зміни", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Отримати дані зміни",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Отримати дані зміни": {
-      "main": [[{ "node": "Чи є фото приладки", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Чи є фото приладки",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Чи є фото приладки": {
-      "main": [[{ "node": "Фото чи діалог", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Фото чи діалог",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Фото чи діалог": {
       "main": [
-        [{ "node": "Завантажити фото з TG", "type": "main", "index": 0 }],
-        [{ "node": "Без фото", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "Завантажити фото з TG",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Без фото",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
     "Завантажити фото з TG": {
-      "main": [[{ "node": "Підготувати запит Gemini", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Підготувати запит Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Підготувати запит Gemini": {
-      "main": [[{ "node": "Gemini Vision (приладка)", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Gemini Vision (приладка)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Gemini Vision (приладка)": {
-      "main": [[{ "node": "Розібрати відповідь Gemini", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Розібрати відповідь Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Розібрати відповідь Gemini": {
-      "main": [[{ "node": "Логіка огляду і допуску", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Логіка огляду і допуску",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Без фото": {
-      "main": [[{ "node": "Логіка огляду і допуску", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Логіка огляду і допуску",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Логіка огляду і допуску": {
-      "main": [[{ "node": "Записати огляд і допуск у БД", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Записати огляд і допуск у БД",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Записати огляд і допуск у БД": {
       "main": [
-        [{ "node": "Розгорнути повідомлення", "type": "main", "index": 0 }],
-        [{ "node": "Розгорнути дефекти для М3", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "Розгорнути повідомлення",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Розгорнути дефекти для М3",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
     "Розгорнути повідомлення": {
-      "main": [[{ "node": "Telegram: надіслати", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Telegram: надіслати",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Розгорнути дефекти для М3": {
-      "main": [[{ "node": "Надіслати дефект у М3", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Надіслати дефект у М3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
-  "active": false,
   "settings": {
     "executionOrder": "v1",
     "callerPolicy": "workflowsFromSameOwner",
-    "timezone": "Europe/Kyiv"
+    "timezone": "Europe/Kyiv",
+    "binaryMode": "separate"
+  },
+  "staticData": null,
+  "meta": null,
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "c70b0886-a846-4a0b-83df-39646ea2ee92",
+  "activeVersionId": "c70b0886-a846-4a0b-83df-39646ea2ee92",
+  "versionCounter": 4,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-11-27T00:44:30.039Z",
+      "createdAt": "2026-11-27T00:44:30.039Z",
+      "role": "workflow:owner",
+      "workflowId": "lbpM1StartShift0",
+      "projectId": "KFpkZROlhtXybmUm",
+      "project": {
+        "updatedAt": "2026-11-19T21:47:12.049Z",
+        "createdAt": "2026-11-19T21:41:45.127Z",
+        "id": "KFpkZROlhtXybmUm",
+        "name": "lkp1 automation <lkp1.automation@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "725c8e78-76b8-4994-94a9-82ca816548b0"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": "Version c70b0886",
+    "description": ""
   }
 }

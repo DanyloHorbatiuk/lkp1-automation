@@ -1,5 +1,11 @@
 {
+  "updatedAt": "2026-11-25T20:17:59.423Z",
+  "createdAt": "2026-11-23T19:54:20.117Z",
+  "id": "QWO2GpnVGSRtVsN1",
   "name": "M3 · Test Router",
+  "description": null,
+  "active": false,
+  "isArchived": false,
   "nodes": [
     {
       "parameters": {
@@ -178,7 +184,6 @@
       "name": "Call 'M3 · Меню механіка'"
     }
   ],
-  "pinData": {},
   "connections": {
     "Telegram Trigger": {
       "main": [
@@ -243,17 +248,44 @@
       ]
     }
   },
-  "active": true,
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "c1732292-03c6-4ba9-9ea0-dcd772d97fe6",
+  "staticData": null,
   "meta": {
-    "templateCredsSetupCompleted": true,
-    "instanceId": "aac10a3c2e917ca2a4591e324a3dd6f41d02c4258bef58f0a552c02c637bc771"
+    "templateCredsSetupCompleted": true
   },
   "nodeGroups": [],
-  "id": "QWO2GpnVGSRtVsN1",
-  "tags": []
+  "pinData": {},
+  "versionId": "c1732292-03c6-4ba9-9ea0-dcd772d97fe6",
+  "activeVersionId": null,
+  "versionCounter": 67,
+  "triggerCount": 1,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-11-23T19:54:20.136Z",
+      "createdAt": "2026-11-23T19:54:20.136Z",
+      "role": "workflow:owner",
+      "workflowId": "QWO2GpnVGSRtVsN1",
+      "projectId": "KFpkZROlhtXybmUm",
+      "project": {
+        "updatedAt": "2026-11-19T21:47:12.049Z",
+        "createdAt": "2026-11-19T21:41:45.127Z",
+        "id": "KFpkZROlhtXybmUm",
+        "name": "lkp1 automation <lkp1.automation@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "725c8e78-76b8-4994-94a9-82ca816548b0"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": "Version c1732292",
+    "description": ""
+  }
 }

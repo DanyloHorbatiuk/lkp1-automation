@@ -1,6 +1,11 @@
 {
+  "updatedAt": "2026-11-26T23:56:11.273Z",
+  "createdAt": "2026-11-26T23:49:28.878Z",
   "id": "lbpM4RouteChg000",
   "name": "M4 · Зміна на маршруті",
+  "description": null,
+  "active": true,
+  "isArchived": false,
   "nodes": [
     {
       "parameters": {
@@ -37,8 +42,8 @@
       ],
       "credentials": {
         "postgres": {
-          "id": "lbpCredPostgres0",
-          "name": "LBP Postgres"
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
         }
       }
     },
@@ -52,7 +57,7 @@
       "typeVersion": 2,
       "position": [
         480,
-        -100
+        -96
       ]
     },
     {
@@ -80,7 +85,7 @@
       "typeVersion": 1.2,
       "position": [
         720,
-        -100
+        -96
       ]
     },
     {
@@ -95,7 +100,7 @@
       "typeVersion": 1.1,
       "position": [
         480,
-        120
+        128
       ]
     }
   ],
@@ -139,16 +144,46 @@
       ]
     }
   },
-  "active": false,
   "settings": {
     "executionOrder": "v1",
     "callerPolicy": "workflowsFromSameOwner",
-    "timezone": "Europe/Kyiv"
+    "timezone": "Europe/Kyiv",
+    "binaryMode": "separate"
   },
-  "pinData": {},
-  "versionId": "be39d530-1a16-56a3-aa86-0de4cbdaa0f7",
+  "staticData": null,
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "tags": []
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "94cb7eab-980f-45df-8b73-d94e87936bce",
+  "activeVersionId": "94cb7eab-980f-45df-8b73-d94e87936bce",
+  "versionCounter": 2,
+  "triggerCount": 1,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-11-26T23:49:28.879Z",
+      "createdAt": "2026-11-26T23:49:28.879Z",
+      "role": "workflow:owner",
+      "workflowId": "lbpM4RouteChg000",
+      "projectId": "KFpkZROlhtXybmUm",
+      "project": {
+        "updatedAt": "2026-11-19T21:47:12.049Z",
+        "createdAt": "2026-11-19T21:41:45.127Z",
+        "id": "KFpkZROlhtXybmUm",
+        "name": "lkp1 automation <lkp1.automation@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "725c8e78-76b8-4994-94a9-82ca816548b0"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": "Version 94cb7eab",
+    "description": ""
+  }
 }

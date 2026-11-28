@@ -1,7 +1,10 @@
 apiVersion: 1
+
 datasources:
   - name: ATP PostgreSQL
+    uid: lbp-postgres
     type: grafana-postgresql-datasource
+    access: proxy
     url: postgres:5432
     user: ${POSTGRES_USER}
     jsonData:

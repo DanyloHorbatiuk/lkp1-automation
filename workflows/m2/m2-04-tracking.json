@@ -1,6 +1,11 @@
 {
+  "updatedAt": "2026-11-26T16:31:50.958Z",
+  "createdAt": "2026-11-26T16:15:25.573Z",
   "id": "lbpM2Tracking000",
   "name": "M2 · Трекінг",
+  "description": null,
+  "active": true,
+  "isArchived": false,
   "nodes": [
     {
       "parameters": {
@@ -17,7 +22,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Вхід: payload маршрутизатора (location) АБО {board_no, lat, lon, ts} від симулятора\nreturn $input.all().map(i => {\n  const p = i.json;\n  const loc = p.location || p;\n  return { json: {\n    chat_id: (p.board_no || p.board_no) ? null : p.chat_id,\n    board_no: p.board_no || p.board_no || null,\n    lat: loc.lat, lon: loc.lon, ts: loc.ts || new Date().toISOString(),\n    heading: loc.heading ?? null, accuracy: loc.accuracy ?? null,\n    source: (p.board_no || p.board_no) ? 'simulator' : 'telegram',\n    is_first_message: p.update_type === 'message',\n  } };\n});"
+        "jsCode": "// Вхід: payload маршрутизатора (location) АБО {board_no, lat, lon, ts} від симулятора\nreturn $input.all().map(i => {\n  const p = i.json;\n  const loc = p.location || p;\n  return { json: {\n    chat_id: (p.board_no || p.board_number) ? null : p.chat_id,\n    board_no: p.board_no || p.board_number || null,\n    lat: loc.lat, lon: loc.lon, ts: loc.ts || new Date().toISOString(),\n    heading: loc.heading ?? null, accuracy: loc.accuracy ?? null,\n    source: (p.board_no || p.board_number) ? 'simulator' : 'telegram',\n    is_first_message: p.update_type === 'message',\n  } };\n});"
       },
       "id": "be57c6f0-9b4a-554c-80b3-d84f0b5cda41",
       "name": "Позиція",
@@ -46,8 +51,8 @@
       ],
       "credentials": {
         "postgres": {
-          "id": "lbpCredPostgres0",
-          "name": "LBP Postgres"
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
         }
       }
     },
@@ -76,7 +81,7 @@
       "typeVersion": 1.2,
       "position": [
         960,
-        -120
+        -112
       ]
     },
     {
@@ -89,7 +94,7 @@
       "typeVersion": 2,
       "position": [
         720,
-        -120
+        -112
       ]
     },
     {
@@ -102,7 +107,7 @@
       "typeVersion": 2,
       "position": [
         720,
-        120
+        128
       ]
     },
     {
@@ -130,7 +135,7 @@
       "typeVersion": 1.2,
       "position": [
         960,
-        120
+        128
       ]
     }
   ],
@@ -196,16 +201,46 @@
       ]
     }
   },
-  "active": false,
   "settings": {
     "executionOrder": "v1",
     "callerPolicy": "workflowsFromSameOwner",
-    "timezone": "Europe/Kyiv"
+    "timezone": "Europe/Kyiv",
+    "binaryMode": "separate"
   },
-  "pinData": {},
-  "versionId": "4fa296f7-c74f-548e-825d-7baa3cdd5c5f",
+  "staticData": null,
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "tags": []
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "2a03f02d-f3c0-41f9-8ae1-26abb1fd4390",
+  "activeVersionId": "2a03f02d-f3c0-41f9-8ae1-26abb1fd4390",
+  "versionCounter": 5,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-11-26T16:15:25.574Z",
+      "createdAt": "2026-11-26T16:15:25.574Z",
+      "role": "workflow:owner",
+      "workflowId": "lbpM2Tracking000",
+      "projectId": "KFpkZROlhtXybmUm",
+      "project": {
+        "updatedAt": "2026-11-19T21:47:12.049Z",
+        "createdAt": "2026-11-19T21:41:45.127Z",
+        "id": "KFpkZROlhtXybmUm",
+        "name": "lkp1 automation <lkp1.automation@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "725c8e78-76b8-4994-94a9-82ca816548b0"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": "Version 2a03f02d",
+    "description": ""
+  }
 }

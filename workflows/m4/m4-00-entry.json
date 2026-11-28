@@ -1,6 +1,11 @@
 {
+  "updatedAt": "2026-11-26T23:57:54.435Z",
+  "createdAt": "2026-11-26T23:49:28.864Z",
   "id": "lbpRouterM4Entry",
   "name": "M4 · Вхід (бот персоналу)",
+  "description": null,
+  "active": true,
+  "isArchived": false,
   "nodes": [
     {
       "parameters": {
@@ -24,7 +29,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        220,
+        224,
         0
       ]
     },
@@ -58,7 +63,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        440,
+        448,
         0
       ]
     },
@@ -75,13 +80,13 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        660,
-        -100
+        656,
+        -96
       ],
       "credentials": {
         "postgres": {
-          "id": "lbpCredPostgres0",
-          "name": "LBP Postgres"
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
         }
       }
     },
@@ -95,7 +100,7 @@
       "typeVersion": 2,
       "position": [
         880,
-        -100
+        -96
       ]
     },
     {
@@ -159,8 +164,8 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        1100,
-        -100
+        1104,
+        -96
       ]
     },
     {
@@ -187,8 +192,8 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        1340,
-        -200
+        1344,
+        -192
       ]
     },
     {
@@ -215,7 +220,7 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        1340,
+        1344,
         0
       ]
     },
@@ -228,8 +233,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        660,
-        150
+        656,
+        144
       ]
     }
   ],
@@ -326,16 +331,46 @@
       ]
     }
   },
-  "active": false,
   "settings": {
     "executionOrder": "v1",
     "callerPolicy": "workflowsFromSameOwner",
-    "timezone": "Europe/Kyiv"
+    "timezone": "Europe/Kyiv",
+    "binaryMode": "separate"
   },
-  "pinData": {},
-  "versionId": "a0f89ba0-8ca9-5fdc-8184-f4fb729f9033",
+  "staticData": null,
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "tags": []
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "1270de64-3900-4338-8967-354a8c45daa0",
+  "activeVersionId": "1270de64-3900-4338-8967-354a8c45daa0",
+  "versionCounter": 2,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-11-26T23:49:28.867Z",
+      "createdAt": "2026-11-26T23:49:28.867Z",
+      "role": "workflow:owner",
+      "workflowId": "lbpRouterM4Entry",
+      "projectId": "KFpkZROlhtXybmUm",
+      "project": {
+        "updatedAt": "2026-11-19T21:47:12.049Z",
+        "createdAt": "2026-11-19T21:41:45.127Z",
+        "id": "KFpkZROlhtXybmUm",
+        "name": "lkp1 automation <lkp1.automation@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "725c8e78-76b8-4994-94a9-82ca816548b0"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": "Version 1270de64",
+    "description": ""
+  }
 }

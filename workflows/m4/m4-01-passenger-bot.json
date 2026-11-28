@@ -1,6 +1,11 @@
 {
+  "updatedAt": "2026-11-26T23:55:13.106Z",
+  "createdAt": "2026-11-26T23:49:28.875Z",
   "id": "lbpM4PassBot0000",
   "name": "M4 · Бот пасажирів",
+  "description": null,
+  "active": true,
+  "isArchived": false,
   "nodes": [
     {
       "parameters": {
@@ -21,8 +26,8 @@
       "webhookId": "e2f436b0-458c-5cb2-a4c0-675ec54c966e",
       "credentials": {
         "telegramApi": {
-          "id": "lbpCredTgPass000",
-          "name": "LBP Telegram (бот пасажирів)"
+          "id": "aDQIjk20Qbut1nTV",
+          "name": "Telegram (Passenger Bot)"
         }
       }
     },
@@ -35,7 +40,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        220,
+        224,
         0
       ]
     },
@@ -48,7 +53,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        440,
+        448,
         0
       ]
     },
@@ -161,7 +166,7 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        660,
+        656,
         0
       ]
     },
@@ -178,13 +183,13 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        900,
-        -420
+        896,
+        -416
       ],
       "credentials": {
         "postgres": {
-          "id": "lbpCredPostgres0",
-          "name": "LBP Postgres"
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
         }
       }
     },
@@ -198,7 +203,7 @@
       "typeVersion": 2,
       "position": [
         1120,
-        -420
+        -416
       ]
     },
     {
@@ -214,13 +219,13 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        900,
-        -260
+        896,
+        -256
       ],
       "credentials": {
         "postgres": {
-          "id": "lbpCredPostgres0",
-          "name": "LBP Postgres"
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
         }
       }
     },
@@ -234,7 +239,7 @@
       "typeVersion": 2,
       "position": [
         1120,
-        -260
+        -256
       ]
     },
     {
@@ -246,8 +251,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        900,
-        420
+        896,
+        416
       ]
     },
     {
@@ -263,13 +268,13 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        900,
+        896,
         0
       ],
       "credentials": {
         "postgres": {
-          "id": "lbpCredPostgres0",
-          "name": "LBP Postgres"
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
         }
       }
     },
@@ -316,7 +321,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1340,
+        1344,
         160
       ]
     },
@@ -331,13 +336,13 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        1340,
-        -100
+        1344,
+        -96
       ],
       "credentials": {
         "postgres": {
-          "id": "lbpCredPostgres0",
-          "name": "LBP Postgres"
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
         }
       }
     },
@@ -371,16 +376,14 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1560,
-        -100
+        1568,
+        -96
       ]
     },
     {
       "parameters": {
         "resource": "file",
-        "operation": "get",
         "fileId": "={{ ($('Тип').first().json.voice || $('Тип').first().json.photo).file_id }}",
-        "download": true,
         "additionalFields": {}
       },
       "id": "d366bf6b-5bc8-5286-912f-0c83985bac35",
@@ -388,20 +391,20 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        1780,
-        -220
+        1776,
+        -224
       ],
+      "webhookId": "500baa2c-0ba5-4b3d-90e0-cbee939f6b33",
       "credentials": {
         "telegramApi": {
-          "id": "lbpCredTgPass000",
-          "name": "LBP Telegram (бот пасажирів)"
+          "id": "aDQIjk20Qbut1nTV",
+          "name": "Telegram (Passenger Bot)"
         }
       }
     },
     {
       "parameters": {
         "operation": "binaryToPropery",
-        "binaryPropertyName": "data",
         "destinationKey": "file_b64",
         "options": {}
       },
@@ -411,7 +414,7 @@
       "typeVersion": 1,
       "position": [
         2000,
-        -220
+        -224
       ]
     },
     {
@@ -423,8 +426,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2440,
-        -100
+        2448,
+        -96
       ]
     },
     {
@@ -445,19 +448,19 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2440,
-        -100
+        2672,
+        -96
       ],
-      "onError": "continueRegularOutput",
       "retryOnFail": true,
       "maxTries": 2,
       "waitBetweenTries": 2000,
       "credentials": {
         "googlePalmApi": {
-          "id": "lbpCredGemini000",
-          "name": "LBP Gemini M4"
+          "id": "SD9RNvCTSJTaI0Js",
+          "name": "Google Gemini(PaLM) Api account"
         }
-      }
+      },
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -469,7 +472,7 @@
       "typeVersion": 2,
       "position": [
         2880,
-        -100
+        -96
       ]
     },
     {
@@ -485,13 +488,13 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        3100,
-        -100
+        3104,
+        -96
       ],
       "credentials": {
         "postgres": {
-          "id": "lbpCredPostgres0",
-          "name": "LBP Postgres"
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
         }
       }
     },
@@ -504,8 +507,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3320,
-        -100
+        3328,
+        -96
       ]
     },
     {
@@ -593,8 +596,8 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        3540,
-        -100
+        3536,
+        -96
       ]
     },
     {
@@ -621,8 +624,8 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        3800,
-        -300
+        3808,
+        -304
       ]
     },
     {
@@ -649,8 +652,8 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        3800,
-        -100
+        3808,
+        -96
       ]
     },
     {
@@ -669,8 +672,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        3800,
-        100
+        3808,
+        96
       ],
       "onError": "continueRegularOutput"
     },
@@ -687,13 +690,13 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        4020,
-        100
+        4016,
+        96
       ],
       "credentials": {
         "postgres": {
-          "id": "lbpCredPostgres0",
-          "name": "LBP Postgres"
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
         }
       }
     },
@@ -707,7 +710,7 @@
       "typeVersion": 2,
       "position": [
         4240,
-        100
+        96
       ]
     },
     {
@@ -734,8 +737,8 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        4460,
-        100
+        4464,
+        96
       ]
     }
   ],
@@ -1065,16 +1068,46 @@
       ]
     }
   },
-  "active": false,
   "settings": {
     "executionOrder": "v1",
     "callerPolicy": "workflowsFromSameOwner",
-    "timezone": "Europe/Kyiv"
+    "timezone": "Europe/Kyiv",
+    "binaryMode": "separate"
   },
-  "pinData": {},
-  "versionId": "ac03821c-64d4-5473-b09d-2e25cfcd4c97",
+  "staticData": null,
   "meta": {
     "templateCredsSetupCompleted": true
   },
-  "tags": []
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "59af7792-1764-412a-af61-ec85bf68fa60",
+  "activeVersionId": "59af7792-1764-412a-af61-ec85bf68fa60",
+  "versionCounter": 5,
+  "triggerCount": 1,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-11-26T23:49:28.876Z",
+      "createdAt": "2026-11-26T23:49:28.876Z",
+      "role": "workflow:owner",
+      "workflowId": "lbpM4PassBot0000",
+      "projectId": "KFpkZROlhtXybmUm",
+      "project": {
+        "updatedAt": "2026-11-19T21:47:12.049Z",
+        "createdAt": "2026-11-19T21:41:45.127Z",
+        "id": "KFpkZROlhtXybmUm",
+        "name": "lkp1 automation <lkp1.automation@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "725c8e78-76b8-4994-94a9-82ca816548b0"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": "Version 59af7792",
+    "description": ""
+  }
 }

@@ -1,6 +1,11 @@
 {
+  "updatedAt": "2026-11-27T00:49:30.544Z",
+  "createdAt": "2026-11-27T00:44:30.041Z",
   "id": "lbpM1Fuel0000000",
   "name": "M1 · Заправка",
+  "description": null,
+  "active": true,
+  "isArchived": false,
   "nodes": [
     {
       "parameters": {
@@ -10,7 +15,10 @@
       "name": "Виклик з іншого workflow",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.1,
-      "position": [0, 0]
+      "position": [
+        0,
+        0
+      ]
     },
     {
       "parameters": {
@@ -24,11 +32,14 @@
       "name": "Отримати дані заправки",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
-      "position": [240, 0],
+      "position": [
+        240,
+        0
+      ],
       "credentials": {
         "postgres": {
-          "id": "lbpCredPostgres0",
-          "name": "LBP Postgres"
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
         }
       }
     },
@@ -40,18 +51,29 @@
       "name": "Чи є фото чека",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [480, 0]
+      "position": [
+        480,
+        0
+      ]
     },
     {
       "parameters": {
         "conditions": {
-          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
           "conditions": [
             {
               "id": "cond-fuel-photo",
               "leftValue": "={{ $json.has_fuel_photo }}",
               "rightValue": true,
-              "operator": { "type": "boolean", "operation": "equals" }
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
             }
           ],
           "combinator": "and"
@@ -62,23 +84,30 @@
       "name": "Фото чи діалог",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [720, 0]
+      "position": [
+        720,
+        0
+      ]
     },
     {
       "parameters": {
         "resource": "file",
-        "operation": "get",
-        "fileId": "={{ $json.photo_file_id }}"
+        "fileId": "={{ $json.photo_file_id }}",
+        "additionalFields": {}
       },
       "id": "m1-fuel-tg-file",
       "name": "Завантажити чек з TG",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
-      "position": [960, -180],
+      "position": [
+        960,
+        -176
+      ],
+      "webhookId": "d53d4c26-7819-45a7-b05a-7be4395ad15c",
       "credentials": {
         "telegramApi": {
-          "id": "lbpCredTgStaff00",
-          "name": "LBP Telegram (бот персоналу)"
+          "id": "f79wudc0PDCPp5m5",
+          "name": "Telegram account"
         }
       },
       "onError": "continueRegularOutput"
@@ -91,7 +120,10 @@
       "name": "Підготувати запит Gemini",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1200, -180]
+      "position": [
+        1200,
+        -176
+      ]
     },
     {
       "parameters": {
@@ -110,11 +142,14 @@
       "name": "Gemini Vision (чек АЗС)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1440, -180],
+      "position": [
+        1440,
+        -176
+      ],
       "credentials": {
         "googlePalmApi": {
-          "id": "lbpCredGeminiM10",
-          "name": "LBP Gemini M1"
+          "id": "SD9RNvCTSJTaI0Js",
+          "name": "Google Gemini(PaLM) Api account"
         }
       },
       "onError": "continueRegularOutput"
@@ -127,7 +162,10 @@
       "name": "Розібрати відповідь Gemini",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1680, -180]
+      "position": [
+        1680,
+        -176
+      ]
     },
     {
       "parameters": {
@@ -137,7 +175,10 @@
       "name": "Без фото",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1200, 140]
+      "position": [
+        1200,
+        144
+      ]
     },
     {
       "parameters": {
@@ -147,7 +188,10 @@
       "name": "Логіка заправки",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1960, 0]
+      "position": [
+        1968,
+        0
+      ]
     },
     {
       "parameters": {
@@ -161,11 +205,14 @@
       "name": "Записати чек АЗС у БД",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
-      "position": [2220, 0],
+      "position": [
+        2224,
+        0
+      ],
       "credentials": {
         "postgres": {
-          "id": "lbpCredPostgres0",
-          "name": "LBP Postgres"
+          "id": "BzQs0wmaqnkfUq9F",
+          "name": "Postgres account"
         }
       }
     },
@@ -177,7 +224,10 @@
       "name": "Розгорнути повідомлення",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [2480, 0]
+      "position": [
+        2480,
+        0
+      ]
     },
     {
       "parameters": {
@@ -202,54 +252,191 @@
       "name": "Telegram: надіслати",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
-      "position": [2740, 0]
+      "position": [
+        2736,
+        0
+      ]
     }
   ],
   "connections": {
     "Виклик з іншого workflow": {
-      "main": [[{ "node": "Отримати дані заправки", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Отримати дані заправки",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Отримати дані заправки": {
-      "main": [[{ "node": "Чи є фото чека", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Чи є фото чека",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Чи є фото чека": {
-      "main": [[{ "node": "Фото чи діалог", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Фото чи діалог",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Фото чи діалог": {
       "main": [
-        [{ "node": "Завантажити чек з TG", "type": "main", "index": 0 }],
-        [{ "node": "Без фото", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "Завантажити чек з TG",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Без фото",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
     "Завантажити чек з TG": {
-      "main": [[{ "node": "Підготувати запит Gemini", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Підготувати запит Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Підготувати запит Gemini": {
-      "main": [[{ "node": "Gemini Vision (чек АЗС)", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Gemini Vision (чек АЗС)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Gemini Vision (чек АЗС)": {
-      "main": [[{ "node": "Розібрати відповідь Gemini", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Розібрати відповідь Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Розібрати відповідь Gemini": {
-      "main": [[{ "node": "Логіка заправки", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Логіка заправки",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Без фото": {
-      "main": [[{ "node": "Логіка заправки", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Логіка заправки",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Логіка заправки": {
-      "main": [[{ "node": "Записати чек АЗС у БД", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Записати чек АЗС у БД",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Записати чек АЗС у БД": {
-      "main": [[{ "node": "Розгорнути повідомлення", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Розгорнути повідомлення",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Розгорнути повідомлення": {
-      "main": [[{ "node": "Telegram: надіслати", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Telegram: надіслати",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
-  "active": false,
   "settings": {
     "executionOrder": "v1",
     "callerPolicy": "workflowsFromSameOwner",
-    "timezone": "Europe/Kyiv"
+    "timezone": "Europe/Kyiv",
+    "binaryMode": "separate"
+  },
+  "staticData": null,
+  "meta": null,
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "04a267a4-5db3-4b13-8968-a4eea03409e0",
+  "activeVersionId": "04a267a4-5db3-4b13-8968-a4eea03409e0",
+  "versionCounter": 4,
+  "triggerCount": 0,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-11-27T00:44:30.043Z",
+      "createdAt": "2026-11-27T00:44:30.043Z",
+      "role": "workflow:owner",
+      "workflowId": "lbpM1Fuel0000000",
+      "projectId": "KFpkZROlhtXybmUm",
+      "project": {
+        "updatedAt": "2026-11-19T21:47:12.049Z",
+        "createdAt": "2026-11-19T21:41:45.127Z",
+        "id": "KFpkZROlhtXybmUm",
+        "name": "lkp1 automation <lkp1.automation@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "725c8e78-76b8-4994-94a9-82ca816548b0"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": "Version 04a267a4",
+    "description": ""
   }
 }
